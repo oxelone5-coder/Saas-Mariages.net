@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { notifyDueFollowUps, processDueFollowUps } from '@/lib/leads/service';
 import { generateDueReports } from '@/lib/reports/service';
+import { dispatchOutbox } from '@/lib/outbox/dispatcher';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -13,5 +14,6 @@ export async function GET(request: NextRequest) {
   }
   const notified = await notifyDueFollowUps();
   const reports = await generateDueReports();
-  return NextResponse.json({ ...(await processDueFollowUps()), notified, reports });
+  const outbox = await dispatchOutbox();
+  return NextResponse.json({ ...(await processDueFollowUps()), notified, reports, outbox });
 }
