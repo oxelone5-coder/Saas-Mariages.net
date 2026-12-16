@@ -1,0 +1,55 @@
+12-16 16:40:28.850  2302  2302 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 16:40:28.852  2302  2302 I AndroidRuntime: Using default boot image
+12-16 16:40:28.852  2302  2302 I AndroidRuntime: Leaving lock profiling enabled
+12-16 16:40:28.904  2302  2302 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 16:40:28.906  2302  2302 D AndroidRuntime: Shutting down VM
+12-16 16:40:29.405   517   577 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~CkU2L4rW2gzVMZTMABjOiA==/fr.aumatly.app-Z3Fc-Fom37diE1uXi4LjtQ==/base.apk pkg=fr.aumatly.app isa=x86_64 dexoptFlags=boot_complete,profile_guided,public,enable_hidden_api_checks targetFilter=speed-profile oatDir=/data/app/~~CkU2L4rW2gzVMZTMABjOiA==/fr.aumatly.app-Z3Fc-Fom37diE1uXi4LjtQ==/oat classLoaderContext=PCL[]{}
+12-16 16:40:29.405   428   436 V installd: DexInv: --- BEGIN '/data/app/~~CkU2L4rW2gzVMZTMABjOiA==/fr.aumatly.app-Z3Fc-Fom37diE1uXi4LjtQ==/base.apk' ---
+12-16 16:40:29.415  2331  2331 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=speed-profile --classpath-dir=/data/app/~~CkU2L4rW2gzVMZTMABjOiA==/fr.aumatly.app-Z3Fc-Fom37diE1uXi4LjtQ== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=install
+12-16 16:40:29.553   428   436 V installd: DexInv: --- END '/data/app/~~CkU2L4rW2gzVMZTMABjOiA==/fr.aumatly.app-Z3Fc-Fom37diE1uXi4LjtQ==/base.apk' (success) ---
+12-16 16:40:29.573  1670  1670 I MediaProvider: Invalidating LocalCallingIdentity cache for package fr.aumatly.app. Reason: package android.intent.action.PACKAGE_ADDED
+12-16 16:40:29.577   517   648 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:fr.aumatly.app flg=0x4000010 (has extras) } to com.android.packageinstaller/.PackageInstalledReceiver
+12-16 16:40:29.578   714   714 D AvrcpMediaPlayerList: Name of package changed: fr.aumatly.app
+12-16 16:40:29.582   517   561 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:fr.aumatly.app flg=0x4000010 (has extras) } to com.android.gallery3d/.app.PackagesMonitor
+12-16 16:40:29.759   517  1414 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=fr.aumatly.app/.MainActivity} from uid 2000
+12-16 16:40:29.839   517   562 I ActivityManager: Start proc 2378:fr.aumatly.app/u0a130 for pre-top-activity {fr.aumatly.app/fr.aumatly.app.MainActivity}
+12-16 16:40:29.850  2378  2378 W fr.aumatly.app: Unexpected CPU variant for X86 using defaults: x86_64
+12-16 16:40:29.909  2378  2378 I TetheringManager: registerTetheringEventCallback:fr.aumatly.app
+12-16 16:40:30.007   517   648 D ConnectivityService: requestNetwork for uid/pid:10130/2378 NetworkRequest [ TRACK_DEFAULT id=20, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: fr.aumatly.app] ]
+12-16 16:40:30.010   517   670 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=20, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: fr.aumatly.app] ] with score 60 and providerId 3
+12-16 16:40:30.010   517   670 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=20, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: fr.aumatly.app] ] with score 60 and providerId 3
+12-16 16:40:30.010  1076  1076 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=20, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: fr.aumatly.app] ] with score 60 and providerId 3
+12-16 16:40:30.463   517   560 D ArtManagerInternalImpl: /data/misc/iorapd/fr.aumatly.app/1/fr.aumatly.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-16 16:40:30.463   517   560 I ActivityTaskManager: Displayed fr.aumatly.app/.MainActivity: +702ms
+12-16 16:40:30.468  2378  2378 D WM-WorkerWrapper: Starting work for fr.aumatly.app.SyncWorker
+12-16 16:40:30.470  2378  2404 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=cfb1577c-9a18-4d93-bd21-ec2cdbca8e57, tags={ fr.aumatly.app.SyncWorker } ]
+12-16 16:40:30.479   517   674 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=20, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10130 AdministratorUids: [] RequestorUid: 10130 RequestorPackageName: fr.aumatly.app] ] (release request)
+12-16 16:40:30.479  2378  2404 D WM-WorkerWrapper: Delaying execution for fr.aumatly.app.SyncWorker because it is being executed before schedule.
+12-16 16:40:32.246   714   714 D AvrcpMediaPlayerList: Name of package changed: fr.aumatly.app
+12-16 16:40:34.766   429  2373 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/fr.aumatly.app/1/fr.aumatly.app.MainActivity/raw_traces/1797439234766026409.perfetto_trace.pb
+12-16 16:40:35.066   517  1868 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=aumatly://appairer?serveur=http://10.0.2.2:8787&code=CITE-ST01 flg=0x10000000 cmp=fr.aumatly.app/.MainActivity} from uid 2000
+12-16 16:40:35.842  2378  2438 D ProfileInstaller: Installing profile for fr.aumatly.app
+12-16 16:40:43.275  2443  2443 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 16:40:43.276  2443  2443 I AndroidRuntime: Using default boot image
+12-16 16:40:43.277  2443  2443 I AndroidRuntime: Leaving lock profiling enabled
+12-16 16:40:43.329  2443  2443 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 16:40:43.333  2443  2443 D AndroidRuntime: Shutting down VM
+12-16 16:40:45.816   517   648 I Telecom : AppLabelProxy: package fr.aumatly.app: name is Aumatly: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC(cap/cast)@E-E-AHw
+12-16 16:40:45.832   517  2489 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@5342a76: fr.aumatly.app scheduled.: (...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-AHw
+12-16 16:40:45.834   517   517 I Telecom : Event: RecordEntry TC@1: SCREENING_BOUND, ComponentInfo{fr.aumatly.app/fr.aumatly.app.CallScreener}
+12-16 16:40:45.835   517  2489 I Telecom : IncomingCallFilterGraph: Filter com.android.server.telecom.callfiltering.CallScreeningServiceFilter@5342a76: fr.aumatly.app done, result: [Allow, logged, notified].: NCSSF.aC->ICFG.sF@AH0
+12-16 16:40:46.059   517   517 D NotificationService: 0|fr.aumatly.app|1001|null|10130: granting content://settings/system/notification_sound
+12-16 16:40:46.060   517   517 D NotificationService: 0|fr.aumatly.app|1001|null|10130: granting content://settings/system/notification_sound
+12-16 16:40:46.063   737   737 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|fr.aumatly.app|1001|null|10130
+12-16 16:40:46.064   737   737 W NotifBindPipeline: Row is not set so pipeline will not run. notif = 0|fr.aumatly.app|1001|null|10130
+12-16 16:40:54.194  2547  2547 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 16:40:54.195  2547  2547 I AndroidRuntime: Using default boot image
+12-16 16:40:54.195  2547  2547 I AndroidRuntime: Leaving lock profiling enabled
+12-16 16:40:54.249  2547  2547 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-16 16:40:55.271  2547  2547 D AndroidRuntime: Shutting down VM
+12-16 16:40:55.797  2576  2576 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 16:40:55.799  2576  2576 I AndroidRuntime: Using default boot image
+12-16 16:40:55.799  2576  2576 I AndroidRuntime: Leaving lock profiling enabled
+12-16 16:40:55.851  2576  2576 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-16 16:40:55.855  2576  2576 D AndroidRuntime: Shutting down VM
+12-16 16:41:02.620   517  1050 I ActivityTaskManager: START u0 {act=android.telecom.action.POST_CALL flg=0x10000000 pkg=fr.aumatly.app (has extras)} from uid 1000

@@ -1,0 +1,9 @@
+Voir plus → 870,831
+OK   application installée
+OK   rôle d'identification d'appel attribué
+OK   appairage par code à usage unique
+OK   annuaire téléchargé avec l'accès du téléphone
+OK   appel entrant signalé (sonne)
+ÉCHEC fiche complète demandée (Voir plus)
+ÉCHEC fin d'appel signalée (termine)
+OK   aucun plantage

@@ -1,0 +1,44 @@
+ROLE MANAGER STATE (dumpsys role):
+{
+  user_states={
+    user_id=0
+    version=-1
+    packages_hash=3F0479676181A314EB41AD8856FD1143ED68AD9995133D2F3EA89D3291098D82
+    roles=[
+      {
+        name=android.app.role.CALL_SCREENING
+        holders=fr.aumatly.app
+      }
+      {
+        name=android.app.role.SYSTEM_GALLERY
+        holders=com.android.gallery3d
+      }
+      {
+        name=android.app.role.SMS
+        holders=com.android.messaging
+      }
+      {
+        name=android.app.role.DIALER
+        holders=com.android.dialer
+      }
+      {
+        name=android.app.role.HOME
+        holders=com.android.launcher3
+      }
+      {
+        name=android.app.role.ASSISTANT
+      }
+      {
+        name=android.app.role.EMERGENCY
+        holders=com.android.emergency
+      }
+      {
+        name=android.app.role.CALL_REDIRECTION
+      }
+      {
+        name=android.app.role.BROWSER
+        holders=org.chromium.webview_shell
+      }
+    ]
+  }
+}

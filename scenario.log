@@ -1,0 +1,46 @@
+Performing Streamed Install
+Success
+
+Exception occurred while executing 'grant':
+java.lang.IllegalArgumentException: Unknown permission: android.permission.POST_NOTIFICATIONS
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermissionInternal(PermissionManagerService.java:1451)
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermission(PermissionManagerService.java:1410)
+	at com.android.server.pm.PackageManagerShellCommand.runGrantRevokePermission(PackageManagerShellCommand.java:2287)
+	at com.android.server.pm.PackageManagerShellCommand.onCommand(PackageManagerShellCommand.java:249)
+	at android.os.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:98)
+	at android.os.ShellCommand.exec(ShellCommand.java:44)
+	at com.android.server.pm.PackageManagerService.onShellCommand(PackageManagerService.java:21646)
+	at android.os.Binder.shellCommand(Binder.java:929)
+	at android.os.Binder.onTransact(Binder.java:813)
+	at android.content.pm.IPackageManager$Stub.onTransact(IPackageManager.java:4603)
+	at com.android.server.pm.PackageManagerService.onTransact(PackageManagerService.java:4305)
+	at android.os.Binder.execTransactInternal(Binder.java:1159)
+	at android.os.Binder.execTransact(Binder.java:1123)
+Starting: Intent { cmp=fr.aumatly.app/.MainActivity }
+capture 1-accueil
+Starting: Intent { act=android.intent.action.VIEW dat=aumatly://appairer?serveur=http://10.0.2.2:8787&code=CITE-ST01 }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+capture 2-relie
+OK
+capture 3-appel
+Voir plus → 870,831
+capture 4-fiche
+OK
+capture 5-apres-appel
+OK   application installée
+OK   rôle d'identification d'appel attribué
+OK   appairage par code à usage unique
+OK   annuaire téléchargé avec l'accès du téléphone
+OK   appel entrant signalé (sonne)
+ÉCHEC fiche complète demandée (Voir plus)
+ÉCHEC fin d'appel signalée (termine)
+OK   aucun plantage
+Voir plus → 870,831
+OK   application installée
+OK   rôle d'identification d'appel attribué
+OK   appairage par code à usage unique
+OK   annuaire téléchargé avec l'accès du téléphone
+OK   appel entrant signalé (sonne)
+ÉCHEC fiche complète demandée (Voir plus)
+ÉCHEC fin d'appel signalée (termine)
+OK   aucun plantage
