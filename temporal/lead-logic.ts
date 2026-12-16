@@ -55,6 +55,7 @@ export type LeadEvent =
   | { type: 'envoye' } // envoyé à la main (messagerie du pro, bouton direct)
   | { type: 'couple' } // le couple a répondu
   | { type: 'brouillon' } // un nouveau brouillon a été préparé à la main
+  | { type: 'miseAJour' } // contexte modifié (date bloquée, profil) : on relit l'état
   | { type: 'cloturer' };
 
 /** Rappels au prestataire quand une réponse attend sa validation : 2 rappels, à 24 h d'intervalle. */

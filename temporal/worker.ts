@@ -31,7 +31,20 @@ async function main() {
       console.log(`${leads} demande(s) et ${mailboxes} boîte(s) Gmail suivie(s) par Temporal.`);
     })
     .catch((error) => console.error('Reprise des workflows :', error instanceof Error ? error.message : error));
-  await running;
+  // Outbox : les événements écrits avec les transactions métier sont transmis à Temporal depuis le worker.
+  const { startOutboxLoop } = await import('@/lib/outbox/dispatcher');
+  const outbox = startOutboxLoop(2000, (report) => {
+    console.log(`Outbox : ${report.processed} traité(s), ${report.failed} à réessayer${report.dead ? `, ${report.dead} lettre(s) morte(s)` : ''}.`);
+  });
+  const { ensureDailySchedule } = await import('@/lib/workflows/schedules');
+  ensureDailySchedule()
+    .then((state) => console.log(`Planificateur quotidien : ${state}.`))
+    .catch((error) => console.error('Planificateur quotidien :', error instanceof Error ? error.message : error));
+  try {
+    await running;
+  } finally {
+    await outbox.stop();
+  }
 }
 
 main().catch((error) => {

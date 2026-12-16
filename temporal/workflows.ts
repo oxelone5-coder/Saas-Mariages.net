@@ -39,4 +39,16 @@ export async function mailboxWorkflow(teamId: number, destinationId: number, int
   return continueAsNew<typeof mailboxWorkflow>(teamId, destinationId, intervalMinutes);
 }
 
+const maintenanceActivities = proxyActivities<typeof activities>({
+  startToCloseTimeout: '10 minutes',
+  retry: { initialInterval: '1 minute', maximumInterval: '30 minutes', maximumAttempts: 5 },
+});
+
+export type MaintenanceResult = Awaited<ReturnType<typeof activities.dailyMaintenanceActivity>>;
+
+/** Entretien quotidien planifié (rapports, relances sans workflow, purge d'outbox). Idempotent pour un même jour. */
+export async function maintenanceWorkflow(): Promise<MaintenanceResult> {
+  return maintenanceActivities.dailyMaintenanceActivity();
+}
+
 export { leadLifecycleWorkflow } from './lead-workflow';

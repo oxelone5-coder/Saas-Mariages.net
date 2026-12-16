@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { NewAgendaEvent } from '@/components/app/agenda-calendar';
 import { db } from '@/lib/db/drizzle';
+import { publishBlockedDateChange } from '@/lib/outbox/publish';
 import { blockedDates, leads } from '@/lib/db/schema';
 import { getLeadForTeam } from '@/lib/leads/service';
 import { createCalendarEvent, createLeadCalendarEvent, deleteCalendarEvent, GoogleCalendarError, updateCalendarEvent } from '@/lib/calendar/google';
@@ -110,8 +111,11 @@ export async function createAgendaEventAction(input: NewAgendaEvent): Promise<{ 
   const event = parsed.data;
 
   if (event.kind === 'reserve') {
-    await db.insert(blockedDates).values({ teamId: team.id, day: event.date, note: event.title.slice(0, 120) }).onConflictDoNothing();
-    await db.update(leads).set({ dateConflict: true }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, event.date)));
+    await db.transaction(async (tx) => {
+      await tx.insert(blockedDates).values({ teamId: team.id, day: event.date, note: event.title.slice(0, 120) }).onConflictDoNothing();
+      await tx.update(leads).set({ dateConflict: true, updatedAt: new Date() }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, event.date)));
+      await publishBlockedDateChange(tx as never, team.id, event.date, 'blocked');
+    });
     revalidatePath('/dashboard/agenda');
     revalidatePath('/dashboard/profil');
     return { ok: true };
