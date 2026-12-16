@@ -2,6 +2,7 @@ import 'server-only';
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
+import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { db } from '@/lib/db/drizzle';
 import {
   activityLogs, ActivityType, blockedDates, businessProfiles, leadMessages, leads, teams, templates,
@@ -14,15 +15,33 @@ import { currentPolicy } from '@/lib/control/runner';
 import { activeInstructions } from '@/lib/messaging/telegram';
 import { emitLeadEvent } from '@/lib/connector/notify';
 import { signalLead, startLeadWorkflow } from '@/lib/workflows/lead';
+import { enqueueOutboxEvent } from '@/lib/outbox/service';
+import type { OutboxEventType, OutboxPayloads } from '@/lib/outbox/events';
+import { flagEnabled } from '@/lib/flags';
+import { contentFingerprint, emailSendKey, sendTrackedEmail } from '@/lib/email-send';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
 import { emailConfigured, sendEmail } from '@/lib/email';
 import { currentMonth, planForTeam } from '@/lib/plans';
 import { renderTemplate } from '@/lib/leads/render';
 import { consumeUsage, releaseUsage } from '@/lib/leads/usage';
+import { nextFollowUpFromDays } from '@/lib/followup-time';
 
 export { consumeUsage, releaseUsage } from '@/lib/leads/usage';
 
 const DAY = 24 * 60 * 60 * 1000;
+type Db = PgDatabase<any, any>;
+
+/**
+ * Publication d'un événement métier : écrit dans l'outbox DANS la transaction (rien n'est perdu si le processus
+ * meurt juste après le commit). Dispatcher désactivé volontairement (flag `outbox.dispatch` off) : l'appel
+ * historique est fait à la place, l'ancien chemin reste seul acteur.
+ */
+async function publishLeadEvent<T extends OutboxEventType>(
+  tx: Db, teamId: number, eventType: T, payload: OutboxPayloads[T], dedupeKey: string, legacy?: () => Promise<unknown>
+): Promise<void> {
+  await enqueueOutboxEvent(tx, { teamId, eventType, payload, dedupeKey });
+  if (legacy && !(await flagEnabled('outbox.dispatch', teamId, tx))) await legacy();
+}
 export const FOLLOW_UP_STATUSES = ['repondu', 'devis'] as const;
 
 export async function ensureInboundToken(team: Pick<Team, 'id' | 'inboundToken'>): Promise<string> {
@@ -72,16 +91,21 @@ export type LeadInput = Pick<NewLead, 'coupleName' | 'email' | 'phone' | 'weddin
  */
 export async function createLead(team: Team, input: LeadInput, options: { source: string; externalId?: string | null; userId?: number | null }): Promise<Lead | null> {
   const dateConflict = await isDateBlocked(team.id, input.weddingDate);
-  const [lead] = await db
-    .insert(leads)
-    .values({ ...input, teamId: team.id, source: options.source, externalId: options.externalId ?? null, dateConflict, lastContactAt: new Date() })
-    .onConflictDoNothing({ target: [leads.teamId, leads.externalId] })
-    .returning();
+  // Demande, message et événement `lead.created` : une seule transaction (l'événement ne peut pas se perdre).
+  const lead = await db.transaction(async (tx) => {
+    const [lead] = await tx
+      .insert(leads)
+      .values({ ...input, teamId: team.id, source: options.source, externalId: options.externalId ?? null, dateConflict, lastContactAt: new Date() })
+      .onConflictDoNothing({ target: [leads.teamId, leads.externalId] })
+      .returning();
+    if (!lead) return null;
+    if (input.message) {
+      await tx.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'received', body: input.message, externalId: options.externalId ?? null }).onConflictDoNothing();
+    }
+    await publishLeadEvent(tx as unknown as Db, team.id, 'lead.created', { leadId: lead.id, source: options.source.slice(0, 20) }, `lead.created:lead:${lead.id}`);
+    return lead;
+  });
   if (!lead) return null;
-
-  if (input.message) {
-    await db.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'received', body: input.message, externalId: options.externalId ?? null }).onConflictDoNothing();
-  }
   await consumeUsage(team.id, 'leads', null);
   await logActivity(team.id, ActivityType.LEAD_RECEIVED, options.userId ?? null);
   return lead;
@@ -210,61 +234,122 @@ export async function handleNewLead(team: Team, lead: Lead) {
   await sendLeadEmail(team, lead, { subject: draft.subject, body: draft.body, isFollowUp: false, aiGenerated: true }, null);
 }
 
-function nextFollowUp(team: Pick<Team, 'followUpDays'>, alreadySent: number, from = new Date()): Date | null {
-  const days = team.followUpDays?.[alreadySent];
-  return typeof days === 'number' && days > 0 ? new Date(from.getTime() + days * DAY) : null;
+function nextFollowUp(
+  team: Pick<Team, 'followUpDays' | 'timezone' | 'followUpHour' | 'followUpWeekdaysOnly'>, alreadySent: number, from = new Date()
+): Date | null {
+  // Heure locale du prestataire, jours ouvrés par défaut (voir lib/followup-time.ts).
+  return nextFollowUpFromDays(from, team.followUpDays, alreadySent, team);
 }
 
-/** Enregistre un message envoyé (par Aumatly ou depuis la messagerie du pro) et planifie la relance suivante. */
-export async function recordSentMessage(team: Team, lead: Lead, message: { subject: string | null; body: string; isFollowUp: boolean; aiGenerated: boolean }, userId: number | null) {
+/**
+ * Enregistre un message envoyé (par Aumatly ou depuis la messagerie du pro) et planifie la relance suivante.
+ * Idempotent quand `idempotencyKey` est fourni : une reprise après panne (e-mail parti, enregistrement manqué)
+ * ne crée pas de second message ni de seconde relance planifiée. L'événement `lead.sent` part dans la même transaction.
+ */
+export async function recordSentMessage(
+  team: Team, lead: Lead,
+  message: { subject: string | null; body: string; isFollowUp: boolean; aiGenerated: boolean },
+  userId: number | null,
+  options: { idempotencyKey?: string | null } = {},
+): Promise<{ recorded: boolean }> {
   const now = new Date();
   const followUpCount = message.isFollowUp ? lead.followUpCount + 1 : 0;
-  await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
-  await db.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'sent', subject: message.subject, body: message.body, aiGenerated: message.aiGenerated, isFollowUp: message.isFollowUp });
+  const externalId = options.idempotencyKey ? `send:${options.idempotencyKey}`.slice(0, 255) : null;
   const status = lead.status === 'nouveau' ? 'repondu' : lead.status;
-  await db.update(leads).set({
-    status,
-    followUpCount,
-    nextFollowUpAt: (FOLLOW_UP_STATUSES as readonly string[]).includes(status) ? nextFollowUp(team, followUpCount, now) : null,
-    firstResponseAt: lead.firstResponseAt ?? now,
-    lastContactAt: now,
-    updatedAt: now,
-  }).where(eq(leads.id, lead.id));
+  const messageId = await db.transaction(async (tx) => {
+    await tx.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
+    const inserted = await tx.insert(leadMessages).values({
+      teamId: team.id, leadId: lead.id, kind: 'sent', subject: message.subject, body: message.body,
+      aiGenerated: message.aiGenerated, isFollowUp: message.isFollowUp, externalId,
+    }).onConflictDoNothing().returning({ id: leadMessages.id });
+    if (inserted.length === 0) return null; // déjà enregistré (reprise après panne) : aucun second effet
+    await tx.update(leads).set({
+      status,
+      followUpCount,
+      nextFollowUpAt: (FOLLOW_UP_STATUSES as readonly string[]).includes(status) ? nextFollowUp(team, followUpCount, now) : null,
+      firstResponseAt: lead.firstResponseAt ?? now,
+      lastContactAt: now,
+      updatedAt: now,
+    }).where(eq(leads.id, lead.id));
+    await publishLeadEvent(
+      tx as unknown as Db, team.id, 'lead.sent',
+      { leadId: lead.id, draftMessageId: inserted[0]!.id, isFollowUp: message.isFollowUp },
+      `lead.sent:lead:${lead.id}:${options.idempotencyKey ?? randomUUID()}`,
+      () => signalLead(team.id, lead.id, 'envoye')
+    );
+    return inserted[0]!.id;
+  });
+  if (messageId === null) return { recorded: false };
   await logActivity(team.id, message.isFollowUp ? ActivityType.FOLLOW_UP_SENT : ActivityType.REPLY_SENT, userId);
   await emitLeadEvent(team, { ...lead, status }, 'reply.sent');
-  await signalLead(team.id, lead.id, 'envoye');
+  return { recorded: true };
 }
 
-/** Envoie par e-mail via la plateforme si possible ; sinon l'appelant propose l'envoi depuis la messagerie du pro. */
+/**
+ * Envoie par e-mail via la plateforme si possible ; sinon l'appelant propose l'envoi depuis la messagerie du pro.
+ * Idempotent : la clé dépend de la relance (compteur) ou du contenu de la réponse ; un second clic, un cron et un
+ * workflow qui se chevauchent, ou une reprise après panne, n'envoient jamais deux fois.
+ */
 export async function sendLeadEmail(team: Team, lead: Lead, message: { subject: string; body: string; isFollowUp: boolean; aiGenerated: boolean }, userId: number | null) {
   if (!lead.email) return { ok: false as const, error: 'Cette demande n’a pas d’adresse e-mail.' };
   if (!emailConfigured()) return { ok: false as const, error: 'L’envoi d’e-mails n’est pas configuré (boîte Gmail du projet : GMAIL_USER et GMAIL_APP_PASSWORD).' };
   const profile = (await db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1))[0];
-  const sent = await sendEmail({ to: lead.email, subject: message.subject, text: message.body, fromName: team.name, replyTo: profile?.replyEmail });
-  if (!sent.ok) return { ok: false as const, error: 'L’e-mail n’a pas pu être envoyé. Réessayez ou envoyez-le depuis votre messagerie.' };
-  await recordSentMessage(team, lead, message, userId);
+  const purpose = message.isFollowUp ? 'followup' : 'reply';
+  const idempotencyKey = emailSendKey({
+    teamId: team.id, purpose, leadId: lead.id,
+    discriminator: message.isFollowUp ? `relance-${lead.followUpCount + 1}` : `fp-${contentFingerprint(message.body)}`,
+  });
+  const sent = await sendTrackedEmail(db, {
+    teamId: team.id, leadId: lead.id, idempotencyKey, purpose,
+    to: lead.email, subject: message.subject, text: message.body, fromName: team.name, replyTo: profile?.replyEmail,
+  }, sendEmail);
+  if (!sent.ok) {
+    // « incertain », « en cours » ou « épuisé » : le message dit précisément quoi faire.
+    const precise = sent.status === 'uncertain' || sent.status === 'busy' || sent.status === 'exhausted';
+    return { ok: false as const, error: precise ? sent.error : 'L’e-mail n’a pas pu être envoyé. Réessayez ou envoyez-le depuis votre messagerie.' };
+  }
+  await recordSentMessage(team, lead, message, userId, { idempotencyKey: sent.send ? idempotencyKey : null });
   return { ok: true as const };
 }
 
-/** Un nouveau message du client arrête la séquence de relance. */
+/** Un nouveau message du client arrête la séquence de relance (message, état et événement : une seule transaction). */
 export async function recordReceivedMessage(team: Team, lead: Lead, body: string, externalId: string | null = null): Promise<boolean> {
-  const inserted = await db.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'received', body, externalId }).onConflictDoNothing().returning({ id: leadMessages.id });
-  if (inserted.length === 0) return false;
-  await db.update(leads).set({ nextFollowUpAt: null, lastContactAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, lead.id));
-  await signalLead(team.id, lead.id, 'coupleARepondu');
-  return true;
+  return db.transaction(async (tx) => {
+    const inserted = await tx.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'received', body, externalId }).onConflictDoNothing().returning({ id: leadMessages.id });
+    if (inserted.length === 0) return false;
+    await tx.update(leads).set({ nextFollowUpAt: null, lastContactAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, lead.id));
+    await publishLeadEvent(
+      tx as unknown as Db, team.id, 'lead.replied', { leadId: lead.id },
+      `lead.replied:lead:${lead.id}:m${inserted[0]!.id}`,
+      () => signalLead(team.id, lead.id, 'coupleARepondu')
+    );
+    return true;
+  });
 }
 
-export async function updateLeadStatus(team: Team, lead: Lead, status: Lead['status'], signedAmount: number | null, userId: number) {
+/**
+ * Changement de statut. `lossReason` : code court choisi par le professionnel (jamais par l'IA), conservé seulement
+ * pour une perte ; il alimente les analyses et la mémoire. L'événement part dans la même transaction.
+ */
+export async function updateLeadStatus(team: Team, lead: Lead, status: Lead['status'], signedAmount: number | null, userId: number, lossReason: string | null = null) {
   const following = (FOLLOW_UP_STATUSES as readonly string[]).includes(status);
-  await db.update(leads).set({
-    status,
-    signedAmount: status === 'gagne' ? signedAmount : lead.signedAmount,
-    nextFollowUpAt: following ? lead.nextFollowUpAt ?? nextFollowUp(team, lead.followUpCount) : null,
-    updatedAt: new Date(),
-  }).where(eq(leads.id, lead.id));
+  const reason = status === 'perdu' ? (lossReason ?? lead.lossReason ?? null)?.slice(0, 60) ?? null : null;
+  await db.transaction(async (tx) => {
+    await tx.update(leads).set({
+      status,
+      signedAmount: status === 'gagne' ? signedAmount : lead.signedAmount,
+      lossReason: reason,
+      nextFollowUpAt: following ? lead.nextFollowUpAt ?? nextFollowUp(team, lead.followUpCount) : null,
+      updatedAt: new Date(),
+    }).where(eq(leads.id, lead.id));
+    await publishLeadEvent(
+      tx as unknown as Db, team.id, 'lead.status_changed',
+      { leadId: lead.id, from: lead.status, to: status, ...(reason ? { lossReason: reason } : {}) },
+      `lead.status_changed:lead:${lead.id}:${lead.status}->${status}:${randomUUID()}`,
+      async () => { if (status === 'gagne' || status === 'perdu') await signalLead(team.id, lead.id, 'cloturer'); }
+    );
+  });
   if (status === 'gagne') await logActivity(team.id, ActivityType.LEAD_WON, userId);
-  if (status === 'gagne' || status === 'perdu') await signalLead(team.id, lead.id, 'cloturer');
 }
 
 /**

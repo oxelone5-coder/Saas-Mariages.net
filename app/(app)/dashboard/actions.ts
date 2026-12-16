@@ -10,6 +10,7 @@ import { redirect } from 'next/navigation';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
+import { publishBlockedDateChange } from '@/lib/outbox/publish';
 import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, profileSuggestions, teams, templates, type LeadStatus } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 import { saveInstruction } from '@/lib/messaging/telegram';
@@ -285,16 +286,24 @@ export async function addBlockedDateAction(_: FormState, formData: FormData): Pr
   const day = parseFrenchDate(String(formData.get('day') ?? ''));
   if (!day) return { error: 'Date invalide.' };
   const note = String(formData.get('note') ?? '').trim().slice(0, 120) || null;
-  await db.insert(blockedDates).values({ teamId: team.id, day, note }).onConflictDoNothing();
-  await db.update(leads).set({ dateConflict: true }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, day)));
+  await db.transaction(async (tx) => {
+    await tx.insert(blockedDates).values({ teamId: team.id, day, note }).onConflictDoNothing();
+    await tx.update(leads).set({ dateConflict: true, updatedAt: new Date() }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, day)));
+    // Événement durable : le dispatcher recalcule et prévient chaque workflow concerné (Temporal muet : l'état direct suffit).
+    await publishBlockedDateChange(tx as never, team.id, day, 'blocked');
+  });
   revalidatePath('/dashboard/profil');
   return { success: 'Date bloquée.' };
 }
 
 export async function removeBlockedDateAction(formData: FormData) {
   const { team } = await requireTeam();
-  const [removed] = await db.delete(blockedDates).where(and(eq(blockedDates.id, Number(formData.get('id'))), eq(blockedDates.teamId, team.id))).returning();
-  if (removed) await db.update(leads).set({ dateConflict: false }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, removed.day)));
+  await db.transaction(async (tx) => {
+    const [removed] = await tx.delete(blockedDates).where(and(eq(blockedDates.id, Number(formData.get('id'))), eq(blockedDates.teamId, team.id))).returning();
+    if (!removed) return;
+    await tx.update(leads).set({ dateConflict: false, updatedAt: new Date() }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, removed.day)));
+    await publishBlockedDateChange(tx as never, team.id, removed.day, 'released');
+  });
   revalidatePath('/dashboard/profil');
 }
 

@@ -28,6 +28,8 @@ export const leadSentSignal = defineSignal('envoye');
 export const leadReplySignal = defineSignal('coupleARepondu');
 export const leadDraftSignal = defineSignal('nouveauBrouillon');
 export const leadCloseSignal = defineSignal('cloturer');
+/** Le contexte de la demande a changé (date bloquée/libérée, profil, préférences) : le workflow relit l'état au tour suivant. */
+export const leadUpdateSignal = defineSignal('miseAJour');
 export const leadStageQuery = defineQuery<string>('etape');
 
 export async function leadLifecycleWorkflow(teamId: number, leadId: number, rounds = 0): Promise<string> {
@@ -38,10 +40,15 @@ export async function leadLifecycleWorkflow(teamId: number, leadId: number, roun
   setHandler(leadReplySignal, () => { events.push({ type: 'couple' }); });
   setHandler(leadDraftSignal, () => { events.push({ type: 'brouillon' }); });
   setHandler(leadCloseSignal, () => { events.push({ type: 'cloturer' }); });
+  setHandler(leadUpdateSignal, () => { events.push({ type: 'miseAJour' }); });
   setHandler(leadStageQuery, () => stage);
   const take = (types: LeadEvent['type'][]) => {
     const index = events.findIndex((e) => types.includes(e.type));
-    return index >= 0 ? events.splice(index, 1)[0]! : null;
+    if (index >= 0) return events.splice(index, 1)[0]!;
+    // Une mise à jour de contexte ne bloque jamais une attente : on la consomme sans effet de bord
+    // (l'état est relu à chaque tour via leadSnapshot) pour ne pas faire croire à un autre événement.
+    for (let i = events.length - 1; i >= 0; i--) if (events[i]!.type === 'miseAJour') events.splice(i, 1);
+    return null;
   };
 
   for (let round = rounds; round < rounds + MAX_ROUNDS; round++) {
@@ -73,10 +80,15 @@ export async function leadLifecycleWorkflow(teamId: number, leadId: number, roun
     if (!sent && s.hasDraft) {
       stage = 'attente_validation';
       let event: LeadEvent | null = null;
-      for (let reminder = 0; reminder <= REMINDERS.count && !event; reminder++) {
+      let reminders = 0;
+      while (!event) {
         await condition(() => events.length > 0, REMINDERS.every);
+        const before = events.length;
         event = take(['valide', 'envoye', 'couple', 'brouillon', 'cloturer']);
-        if (!event && reminder < REMINDERS.count) await quick.remindPro(teamId, leadId, reminder + 1);
+        // Une mise à jour de contexte (date bloquée, profil) n'est pas une réponse : on ré-attend sans rappel.
+        if (!event && before > events.length) continue;
+        if (!event && reminders < REMINDERS.count) await quick.remindPro(teamId, leadId, ++reminders);
+        if (!event && reminders >= REMINDERS.count) break;
       }
       if (!event) { await condition(() => events.length > 0); event = take(['valide', 'envoye', 'couple', 'brouillon', 'cloturer']); }
       if (!event || event.type === 'cloturer') { stage = 'cloturee'; return stage; }
@@ -99,11 +111,11 @@ export async function leadLifecycleWorkflow(teamId: number, leadId: number, roun
     if (s.hasDraft) continue; // un brouillon attend déjà : retour à la validation
     stage = 'attente_couple';
     const wait = followUpWait(s);
-    const stop = () => events.some((e) => ['couple', 'cloturer', 'brouillon', 'envoye'].includes(e.type));
+    const stop = () => events.some((e) => ['couple', 'cloturer', 'brouillon', 'envoye', 'miseAJour'].includes(e.type));
     if (wait) await condition(stop, wait);
     else await condition(stop);
     if (take(['cloturer'])) { stage = 'cloturee'; return stage; }
-    take(['couple', 'brouillon', 'envoye']);
+    take(['couple', 'brouillon', 'envoye', 'miseAJour']);
     // Délai écoulé sans réponse : le tour suivant prépare la relance (la conversation dit « relance »).
   }
   return continueAsNew<typeof leadLifecycleWorkflow>(teamId, leadId, rounds + MAX_ROUNDS);

@@ -13,6 +13,7 @@ import {
   numeric,
   uniqueIndex,
   index,
+  customType,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -93,6 +94,10 @@ export const teams = pgTable('teams', {
   followUpDays: jsonb('follow_up_days').$type<number[]>().notNull().default([3, 7]),
   /** Expéditeurs dont les e-mails sont des demandes (domaines ou adresses), en plus de Mariages.net. */
   leadSenders: jsonb('lead_senders').$type<string[]>().notNull().default([]),
+  /** Relances : fuseau de l'espace, heure d'envoi (0-23, locale), jours ouvrés seulement. */
+  timezone: varchar('timezone', { length: 40 }).notNull().default('Europe/Paris'),
+  followUpHour: integer('follow_up_hour').notNull().default(9),
+  followUpWeekdaysOnly: boolean('follow_up_weekdays_only').notNull().default(true),
 });
 
 export const passwordResets = pgTable('password_resets', {
@@ -132,6 +137,8 @@ export const leads = pgTable(
     /** Dernière ouverture de la conversation par le prestataire (pastille « nouveau message » du portail). */
     lastViewedAt: timestamp('last_viewed_at'),
     notes: text('notes'),
+    /** Motif de perte (déterminé par le prestataire, jamais par l'IA) : sert aux analyses et à la mémoire. */
+    lossReason: varchar('loss_reason', { length: 60 }),
     /** Lien vers la conversation sur la plateforme (Mariages.net), lu dans l'e-mail de notification. */
     sourceUrl: varchar('source_url', { length: 500 }),
     googleCalendarEventId: varchar('google_calendar_event_id', { length: 255 }),
@@ -1198,3 +1205,395 @@ export const supportMessages = pgTable(
 
 export type SupportTicket = typeof supportTickets.$inferSelect;
 export type SupportMessage = typeof supportMessages.$inferSelect;
+
+// =============================================================================================
+// Transform L3–L8
+/** Type tsvector (plein texte PostgreSQL) : colonne générée, jamais écrite par l'application. */
+const tsvector = customType<{ data: string; driverData: string }>({
+  dataType: () => 'tsvector',
+});
+
+// ---------------------------------------------------------------------------------------------
+// Outbox transactionnel (Partie V, 5.7) : la transaction métier écrit l'événement dans la même
+// transaction ; le dispatcher le transmet à Temporal puis le marque traité.
+// ---------------------------------------------------------------------------------------------
+export const OUTBOX_STATUSES = ['pending', 'processing', 'processed', 'failed', 'dead'] as const;
+export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
+
+export const outboxEvents = pgTable(
+  'outbox_events',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    /** Agrégat concerné : lead, team, destination, memory… (l'ordre est respecté par agrégat). */
+    aggregateType: varchar('aggregate_type', { length: 32 }).notNull(),
+    aggregateId: integer('aggregate_id').notNull(),
+    eventType: varchar('event_type', { length: 64 }).notNull(),
+    /** Petits événements : identifiants et références métier, jamais de données personnelles. */
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    /** Clé stable : un même événement logique écrit deux fois n'existe qu'une fois. */
+    dedupeKey: varchar('dedupe_key', { length: 160 }).notNull(),
+    status: varchar('status', { length: 12 }).$type<OutboxStatus>().notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(12),
+    nextAttemptAt: timestamp('next_attempt_at').notNull().defaultNow(),
+    /** Bail : un seul dispatcher traite l'événement à la fois ; un bail expiré est repris. */
+    lockedBy: varchar('locked_by', { length: 64 }),
+    lockedUntil: timestamp('locked_until'),
+    lastError: text('last_error'),
+    workflowId: varchar('workflow_id', { length: 160 }),
+    /** « temporal » (démarrage/signal), « legacy » (chemin historique, aucun effet) ou « none ». */
+    outcome: varchar('outcome', { length: 16 }),
+    processedAt: timestamp('processed_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('outbox_team_dedupe_idx').on(t.teamId, t.dedupeKey),
+    index('outbox_dispatch_idx').on(t.status, t.nextAttemptAt),
+    index('outbox_aggregate_idx').on(t.teamId, t.aggregateType, t.aggregateId, t.id),
+  ]
+);
+export type OutboxEvent = typeof outboxEvents.$inferSelect;
+export type NewOutboxEvent = typeof outboxEvents.$inferInsert;
+
+// ---------------------------------------------------------------------------------------------
+// Envois d'e-mails : machine à états en_attente → envoi_en_cours → envoyé | échec | incertain
+// (Partie 3.8, 19.16). Jamais de second envoi sans réconciliation depuis « incertain ».
+// ---------------------------------------------------------------------------------------------
+export const EMAIL_SEND_STATUSES = ['pending', 'sending', 'sent', 'failed', 'uncertain'] as const;
+export type EmailSendStatus = (typeof EMAIL_SEND_STATUSES)[number];
+export const EMAIL_SEND_PURPOSES = ['reply', 'followup', 'auto_reply', 'mariages', 'other'] as const;
+export type EmailSendPurpose = (typeof EMAIL_SEND_PURPOSES)[number];
+
+export const emailSends = pgTable(
+  'email_sends',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    leadId: integer('lead_id').notNull().references(() => leads.id, { onDelete: 'cascade' }),
+    /** Brouillon d'origine (lead_messages.kind = 'draft'), s'il existe. */
+    draftMessageId: integer('draft_message_id'),
+    idempotencyKey: varchar('idempotency_key', { length: 160 }).notNull(),
+    purpose: varchar('purpose', { length: 12 }).$type<EmailSendPurpose>().notNull().default('other'),
+    status: varchar('status', { length: 12 }).$type<EmailSendStatus>().notNull().default('pending'),
+    provider: varchar('provider', { length: 12 }),
+    providerMessageId: varchar('provider_message_id', { length: 255 }),
+    /** Objet seul : jamais le corps du message en clair. */
+    subject: varchar('subject', { length: 255 }),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    claimedBy: varchar('claimed_by', { length: 64 }),
+    claimedAt: timestamp('claimed_at'),
+    sentAt: timestamp('sent_at'),
+    reconciledAt: timestamp('reconciled_at'),
+    reconciledByUserId: integer('reconciled_by_user_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('email_sends_team_key_idx').on(t.teamId, t.idempotencyKey),
+    index('email_sends_status_idx').on(t.teamId, t.status, t.updatedAt),
+    index('email_sends_lead_idx').on(t.teamId, t.leadId),
+  ]
+);
+export type EmailSend = typeof emailSends.$inferSelect;
+
+// ---------------------------------------------------------------------------------------------
+// Drapeaux de fonctionnalités (Partie XII, 12.4) : plateforme (team_id NULL) ou espace.
+// Un flag désactive le nouveau chemin ; l'ancien reste actif.
+// ---------------------------------------------------------------------------------------------
+export const FEATURE_FLAG_KEYS = [
+  'temporal.lead_workflow',
+  'temporal.schedules',
+  'outbox.dispatch',
+  'email.idempotent_send',
+  'memory.enabled',
+  'memory.ai_proposals',
+  'memory.consolidation',
+  'memory.retrieval_in_draft',
+  'crm.workspace',
+  'crm.graph',
+  'automations.studio',
+  'analytics.advanced',
+] as const;
+export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
+
+export const featureFlags = pgTable(
+  'feature_flags',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').references(() => teams.id, { onDelete: 'cascade' }),
+    key: varchar('key', { length: 60 }).notNull(),
+    enabled: boolean('enabled').notNull().default(false),
+    note: varchar('note', { length: 200 }),
+    updatedByUserId: integer('updated_by_user_id'),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('feature_flags_scope_key_idx').on(t.teamId, t.key), uniqueIndex('feature_flags_global_key_idx').on(t.key).where(sql`team_id is null`)]
+);
+export type FeatureFlag = typeof featureFlags.$inferSelect;
+
+// ---------------------------------------------------------------------------------------------
+// Mémoire autonome (Partie VI) : quatre natures de mémoire (épisodique, sémantique, procédurale,
+// analytique), provenance, temporalité, versionnement, conflits, consolidation et récupérations.
+// ---------------------------------------------------------------------------------------------
+export const MEMORY_KINDS = ['episodic', 'semantic', 'procedural', 'analytic'] as const;
+export type MemoryKind = (typeof MEMORY_KINDS)[number];
+export const MEMORY_CATEGORIES = ['fait', 'preference', 'habitude', 'evenement', 'decision', 'relation', 'regle', 'deduction', 'temporaire'] as const;
+export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number];
+export const MEMORY_STATUSES = ['proposed', 'confirmed', 'conflicted', 'deprecated', 'rejected', 'expired'] as const;
+export type MemoryStatus = (typeof MEMORY_STATUSES)[number];
+/** Fiabilité de l'origine : confirmée par le pro, observée (statistique), dérivée (IA), non fiable (contenu du couple). */
+export const MEMORY_TRUSTS = ['confirmed', 'observed', 'derived', 'untrusted'] as const;
+export type MemoryTrust = (typeof MEMORY_TRUSTS)[number];
+export const MEMORY_SOURCE_KINDS = [
+  'business_profile', 'lead', 'lead_message', 'quote', 'contract', 'report', 'task', 'drive_file', 'email',
+  'note', 'agent_run', 'analytics', 'user_correction', 'system',
+] as const;
+export type MemorySourceKind = (typeof MEMORY_SOURCE_KINDS)[number];
+
+export const memorySources = pgTable(
+  'memory_sources',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 24 }).$type<MemorySourceKind>().notNull(),
+    /** Référence métier : lead:12, quote:3, drive:1AbC, report:4, profile… */
+    refType: varchar('ref_type', { length: 24 }).notNull(),
+    refId: varchar('ref_id', { length: 120 }).notNull(),
+    leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    occurredAt: timestamp('occurred_at'),
+    /** Résumé court et sans données sensibles inutiles. */
+    summary: text('summary'),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    /** Empreinte du contenu : une même source écrite deux fois n'est enregistrée qu'une fois. */
+    contentHash: varchar('content_hash', { length: 64 }),
+    createdByUserId: integer('created_by_user_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('memory_sources_ref_idx').on(t.teamId, t.refType, t.refId, t.kind),
+    index('memory_sources_lead_idx').on(t.teamId, t.leadId),
+  ]
+);
+export type MemorySource = typeof memorySources.$inferSelect;
+
+export const memoryEntries = pgTable(
+  'memory_entries',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 12 }).$type<MemoryKind>().notNull(),
+    category: varchar('category', { length: 16 }).$type<MemoryCategory>().notNull().default('fait'),
+    status: varchar('status', { length: 12 }).$type<MemoryStatus>().notNull().default('proposed'),
+    /** Clé de concept (profile.pricing, zone, analytics.win_rate…) : sert à détecter les contradictions. */
+    conceptKey: varchar('concept_key', { length: 160 }),
+    title: varchar('title', { length: 240 }).notNull(),
+    content: text('content').notNull(),
+    structured: jsonb('structured').$type<Record<string, unknown>>().notNull().default({}),
+    subjectType: varchar('subject_type', { length: 24 }),
+    subjectId: integer('subject_id'),
+    sourceId: integer('source_id').references(() => memorySources.id, { onDelete: 'set null' }),
+    sourceExcerpt: text('source_excerpt'),
+    trust: varchar('trust', { length: 12 }).$type<MemoryTrust>().notNull().default('derived'),
+    extractionMethod: varchar('extraction_method', { length: 24 }).notNull().default('manual'),
+    /** 0–100. Signification documentée dans docs/architecture/02-memory-architecture.md. */
+    confidence: integer('confidence').notNull().default(50),
+    importance: integer('importance').notNull().default(50),
+    validatedByUserId: integer('validated_by_user_id'),
+    validatedAt: timestamp('validated_at'),
+    observedAt: timestamp('observed_at').notNull().defaultNow(),
+    validFrom: timestamp('valid_from'),
+    validTo: timestamp('valid_to'),
+    supersedesId: integer('supersedes_id'),
+    supersededBy: integer('superseded_by'),
+    revision: integer('revision').notNull().default(1),
+    tags: jsonb('tags').$type<string[]>().notNull().default([]),
+    /** Plein texte français généré (titre + contenu + clé de concept). */
+    searchDoc: tsvector('search_doc').generatedAlwaysAs(
+      sql`to_tsvector('french', coalesce(title, '') || ' ' || coalesce(content, '') || ' ' || coalesce(concept_key, ''))`
+    ),
+    deletedAt: timestamp('deleted_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('memory_entries_team_kind_status_idx').on(t.teamId, t.kind, t.status),
+    index('memory_entries_team_concept_idx').on(t.teamId, t.conceptKey),
+    index('memory_entries_subject_idx').on(t.teamId, t.subjectType, t.subjectId),
+    index('memory_entries_fts_idx').using('gin', t.searchDoc),
+  ]
+);
+export type MemoryEntry = typeof memoryEntries.$inferSelect;
+export type NewMemoryEntry = typeof memoryEntries.$inferInsert;
+
+export const MEMORY_CHANGE_TYPES = ['created', 'corrected', 'confirmed', 'rejected', 'superseded', 'deprecated', 'merged', 'conflict_detected', 'conflict_resolved', 'restored'] as const;
+export type MemoryChangeType = (typeof MEMORY_CHANGE_TYPES)[number];
+
+export const memoryEntryVersions = pgTable(
+  'memory_entry_versions',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    entryId: integer('entry_id').notNull().references(() => memoryEntries.id, { onDelete: 'cascade' }),
+    versionNumber: integer('version_number').notNull(),
+    changeType: varchar('change_type', { length: 24 }).$type<MemoryChangeType>().notNull(),
+    changeReason: text('change_reason'),
+    /** system | user | agent */
+    changedBy: varchar('changed_by', { length: 8 }).notNull().default('system'),
+    changedByUserId: integer('changed_by_user_id'),
+    sourceId: integer('source_id'),
+    title: varchar('title', { length: 240 }).notNull(),
+    content: text('content').notNull(),
+    structured: jsonb('structured').$type<Record<string, unknown>>().notNull().default({}),
+    status: varchar('status', { length: 12 }).$type<MemoryStatus>().notNull(),
+    trust: varchar('trust', { length: 12 }).$type<MemoryTrust>().notNull(),
+    confidence: integer('confidence').notNull(),
+    validFrom: timestamp('valid_from'),
+    validTo: timestamp('valid_to'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('memory_entry_versions_number_idx').on(t.entryId, t.versionNumber), index('memory_entry_versions_team_idx').on(t.teamId, t.entryId)]
+);
+export type MemoryEntryVersion = typeof memoryEntryVersions.$inferSelect;
+
+/** Nœuds du graphe de connaissances : mémoire et objets métier réels (lead, devis, tâche, fichier…). */
+export const MEMORY_NODE_KINDS = ['memory', 'lead', 'quote', 'task', 'drive_file', 'date', 'report', 'email'] as const;
+export type MemoryNodeKind = (typeof MEMORY_NODE_KINDS)[number];
+export const MEMORY_RELATION_TYPES = ['about', 'derived_from', 'supports', 'contradicts', 'supersedes', 'duplicate_of', 'merged_into', 'relates_to', 'owns', 'for_date', 'mentions'] as const;
+export type MemoryRelationType = (typeof MEMORY_RELATION_TYPES)[number];
+
+export const memoryRelations = pgTable(
+  'memory_relations',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    fromKind: varchar('from_kind', { length: 12 }).$type<MemoryNodeKind>().notNull(),
+    /** « memory:<id> », « lead:<id> », « quote:<id> », « task:<id> », « drive:<fileId> »… */
+    fromRef: varchar('from_ref', { length: 120 }).notNull(),
+    toKind: varchar('to_kind', { length: 12 }).$type<MemoryNodeKind>().notNull(),
+    toRef: varchar('to_ref', { length: 120 }).notNull(),
+    relationType: varchar('relation_type', { length: 24 }).$type<MemoryRelationType>().notNull(),
+    weight: integer('weight').notNull().default(50),
+    note: varchar('note', { length: 300 }),
+    createdBy: varchar('created_by', { length: 8 }).notNull().default('system'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('memory_relations_edge_idx').on(t.teamId, t.fromRef, t.toRef, t.relationType),
+    index('memory_relations_from_idx').on(t.teamId, t.fromRef),
+    index('memory_relations_to_idx').on(t.teamId, t.toRef),
+  ]
+);
+export type MemoryRelation = typeof memoryRelations.$inferSelect;
+
+export const MEMORY_CONFLICT_STATUSES = ['open', 'resolved', 'dismissed'] as const;
+export type MemoryConflictStatus = (typeof MEMORY_CONFLICT_STATUSES)[number];
+
+export const memoryConflicts = pgTable(
+  'memory_conflicts',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    conceptKey: varchar('concept_key', { length: 160 }),
+    entryAId: integer('entry_a_id').notNull().references(() => memoryEntries.id, { onDelete: 'cascade' }),
+    entryBId: integer('entry_b_id').notNull().references(() => memoryEntries.id, { onDelete: 'cascade' }),
+    description: text('description').notNull(),
+    severity: varchar('severity', { length: 10 }).$type<'info' | 'warning' | 'major'>().notNull().default('warning'),
+    /** Selon la hiérarchie des sources : entrée recommandée (jamais appliquée sans décision). */
+    preferredEntryId: integer('preferred_entry_id'),
+    status: varchar('status', { length: 12 }).$type<MemoryConflictStatus>().notNull().default('open'),
+    resolution: text('resolution'),
+    resolvedByUserId: integer('resolved_by_user_id'),
+    resolvedAt: timestamp('resolved_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('memory_conflicts_team_status_idx').on(t.teamId, t.status), uniqueIndex('memory_conflicts_pair_idx').on(t.teamId, t.entryAId, t.entryBId)]
+);
+export type MemoryConflict = typeof memoryConflicts.$inferSelect;
+
+export const memoryConsolidationRuns = pgTable(
+  'memory_consolidation_runs',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    trigger: varchar('trigger', { length: 16 }).notNull().default('manual'),
+    status: varchar('status', { length: 12 }).$type<'running' | 'completed' | 'failed'>().notNull().default('running'),
+    proposed: integer('proposed').notNull().default(0),
+    confirmed: integer('confirmed').notNull().default(0),
+    merged: integer('merged').notNull().default(0),
+    conflicts: integer('conflicts').notNull().default(0),
+    deprecated: integer('deprecated').notNull().default(0),
+    report: jsonb('report').$type<Record<string, unknown>>().notNull().default({}),
+    workflowId: varchar('workflow_id', { length: 160 }),
+    error: text('error'),
+    startedAt: timestamp('started_at').notNull().defaultNow(),
+    finishedAt: timestamp('finished_at'),
+  },
+  (t) => [index('memory_consolidation_team_idx').on(t.teamId, t.startedAt)]
+);
+export type MemoryConsolidationRun = typeof memoryConsolidationRuns.$inferSelect;
+
+export const memoryRetrievalEvents = pgTable(
+  'memory_retrieval_events',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    context: varchar('context', { length: 24 }).notNull(),
+    leadId: integer('lead_id'),
+    /** Requête tronquée : jamais le corps d'un message. */
+    query: varchar('query', { length: 300 }),
+    entryIds: jsonb('entry_ids').$type<number[]>().notNull().default([]),
+    excludedIds: jsonb('excluded_ids').$type<number[]>().notNull().default([]),
+    scores: jsonb('scores').$type<Record<string, number>>().notNull().default({}),
+    warnings: jsonb('warnings').$type<string[]>().notNull().default([]),
+    tokens: integer('tokens').notNull().default(0),
+    agentRunId: integer('agent_run_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('memory_retrieval_team_idx').on(t.teamId, t.createdAt)]
+);
+export type MemoryRetrievalEvent = typeof memoryRetrievalEvents.$inferSelect;
+
+// ---------------------------------------------------------------------------------------------
+// Flux d'automatisation visuels (Partie X, 10.2 D) : déclencheur, conditions, délais, actions,
+// validations. Exécutés par le code déterministe et Temporal ; le studio ne fait que les décrire.
+// ---------------------------------------------------------------------------------------------
+export const AUTOMATION_FLOW_STATUSES = ['draft', 'active', 'paused'] as const;
+export type AutomationFlowStatus = (typeof AUTOMATION_FLOW_STATUSES)[number];
+export type AutomationNodeType =
+  | 'declencheur' | 'condition' | 'delai' | 'action_email' | 'action_ia' | 'action_notifier'
+  | 'action_statut' | 'action_memoire' | 'validation' | 'fin';
+export type AutomationNode = {
+  id: string;
+  type: AutomationNodeType;
+  label: string;
+  x: number;
+  y: number;
+  config: Record<string, string | number | boolean | null>;
+};
+export type AutomationEdge = { id: string; from: string; to: string; label?: string | null; branch?: 'oui' | 'non' | null };
+export type AutomationGraph = { nodes: AutomationNode[]; edges: AutomationEdge[]; version: 1 };
+
+export const automationFlows = pgTable(
+  'automation_flows',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    description: varchar('description', { length: 400 }),
+    status: varchar('status', { length: 8 }).$type<AutomationFlowStatus>().notNull().default('draft'),
+    /** Modèle dont le flux est issu (cycle de vie Temporal, relance, rapport…) ou « libre ». */
+    template: varchar('template', { length: 32 }).notNull().default('libre'),
+    version: integer('version').notNull().default(1),
+    graph: jsonb('graph').$type<AutomationGraph>().notNull(),
+    createdByUserId: integer('created_by_user_id'),
+    updatedByUserId: integer('updated_by_user_id'),
+    lastRunAt: timestamp('last_run_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('automation_flows_team_name_idx').on(t.teamId, t.name), index('automation_flows_team_status_idx').on(t.teamId, t.status)]
+);
+export type AutomationFlow = typeof automationFlows.$inferSelect;
+

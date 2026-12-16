@@ -1,0 +1,42 @@
+# JOURNAL — Aumatly Transform L0–L11
+
+Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaque commit.
+
+## J-00 — Pré-vol et sauvegarde (16/12/2026)
+- Commit de départ `039dcdab43dbefc2080ed7c3553acc5bae8188a2`, bundle `~/aumatly-backup/aumatly-pre-transform.bundle` vérifié (« records a complete history »), tag `backup/pre-transform` poussé sur le fork.
+- `main` avancée par fast-forward sur `plan-de-controle` (commit `12da128`) : la branche la plus complète (224 commits) devient la base.
+- Branche de travail `aumatly/transform-v2` créée depuis `main`.
+- Branche de référence `aumatly/transform` (9 commits d'un agent précédent sur l'ancienne base) : concepts repris (outbox, e-mails idempotents, mémoire), code réécrit contre le schéma réel de `plan-de-controle`.
+
+## J-01 — L0 état initial (gates G0)
+- `npm ci` (596 paquets), `npm test`, `typecheck`, `next build`, `test:temporal` : verts sur `12da128` (logs `~/gates/g0-*.log`).
+- `npm audit --omit=dev` : 9 vulnérabilités (7 modérées, 2 hautes) transitives ; traitées/justifiées en G7 (L10).
+- 1er échec vitest transitoire : course due à des éditions pendant la suite ; relancé sur arbre stabilisé : 35 fichiers / 157 tests verts.
+
+## J-02 — L3 Outbox, L3b envois idempotents, L4 relances Temporal, drapeaux
+**Commit** : voir `git log` (branche `aumatly/transform-v2`).
+- Migration additive `0038_transform_outbox_memory.sql` (aucune donnée détruite ; `drizzle-kit generate` : « No schema changes » après). Tables : `outbox_events`, `email_sends`, `feature_flags`, `memory_sources`, `memory_entries` (tsvector généré), `memory_entry_versions`, `memory_relations`, `memory_conflicts`, `memory_consolidation_runs`, `memory_retrieval_events`, `automation_flows`. Toutes avec `team_id`.
+- `lib/flags.ts` : résolution env > espace > plateforme > défaut, paires exclusives (`flagPair`), cache 15 s.
+- `lib/outbox/{events,service,dispatcher,publish}.ts` : contrats Zod, `FOR UPDATE SKIP LOCKED`, ordre par agrégat, bail 2 min, recul 5 s → 1 h, 12 essais → lettre morte rejouable, purge 30 j, `legacy` si Temporal désactivé.
+- `lib/email-send.ts` + `lib/email.ts` : machine à états `pending → sending → sent | failed | uncertain` ; « uncertain » jamais renvoyé sans réconciliation humaine nominative ; `Idempotency-Key` envoyé à Resend et Brevo ; classification de certitude des échecs par fournisseur.
+- `lib/leads/service.ts` : `createLead`, `recordSentMessage`, `recordReceivedMessage`, `updateLeadStatus` écrivent données + événement dans UNE transaction ; `sendLeadEmail` idempotent (clé par relance ou empreinte du contenu) ; `leads.lossReason` (motif choisi par le pro).
+- `temporal/lead-workflow.ts` : signal `miseAJour` (ne clôture pas, ne déclenche pas de rappel) ; `lib/workflows/lead.ts` : variantes strictes `startLeadWorkflowHandle`/`signalLeadHandle`.
+- Relances : `lib/followup-time.ts` (heure locale du prestataire, jours ouvrés, fuseaux, changements d'heure) ; colonnes `teams.timezone/followUpHour/followUpWeekdaysOnly`.
+- Planificateur : `lib/workflows/schedules.ts` (`maintenance-quotidienne`, entretien idempotent `lib/leads/maintenance.ts`), worker démarre outbox + schedule ; routes `/api/cron/relances` (entretien commun, émetteur unique) et `/api/cron/outbox`.
+- Dates bloquées : actions agenda + profil écrivent l'événement `blocked_date.changed` dans la transaction.
+- Tests : `tests/outbox.server.ts` (15), `tests/email-send.server.ts` (12), `tests/lead-events.server.ts` (7), `tests/followup-time.test.ts` (8), `tests-temporal/lead-workflow.test.ts` (+1 : miseAJour).
+- Bugs trouvés et corrigés : lignes brutes snake_case du claim non mappées ; cycle d'import `schema.ts ↔ schema-transform.ts` (tables `undefined` en ESM) → tables fusionnées dans `schema.ts` ; rappel immédiat après `miseAJour` ; Resend renvoie les coupures réseau en `application_error` (classées « incertain »).
+
+### Checklist 20.4 — J-02
+- [x] Diff limité au périmètre du lot (outbox, e-mails, relances, flags, schéma additif).
+- [x] Typecheck, tests node, vitest, Temporal, build verts (log `~/gates/L2-all.log`).
+- [x] Aucun skip/only ; tests affaiblis : non.
+- [x] Toutes les requêtes filtrées par `teamId` (test d'isolation dans outbox + email + lead-events).
+- [x] Aucun secret ni donnée personnelle (clés d'envoi sans adresse ; événements d'identifiants seulement).
+- [x] Aucun effet externe réel : fournisseurs simulés (`fetch` stub, sender injecté).
+- [x] Retour arrière : flags `outbox.dispatch`, `email.idempotent_send`, `temporal.schedules` à `false` → chemin historique ; migration additive (rollback = drop des nouvelles tables).
+- [x] STATE.md à jour.
+
+### Ajout J-02 : test instable `help-center-ui` corrigé (L10-anticipé)
+- Cause : la région « Réponse de l’assistant » existe dès l’attente (`asking`) ; le test lisait le texte final sans attendre. 1 échec sur ~3 sur `main` (préexistant, sans lien avec le lot).
+- Correction du test (pas du produit) : `findByText` au lieu de `getByText`. 10/10 exécutions vertes.

@@ -267,6 +267,13 @@
       "when": 1796661472467,
       "tag": "0037_conversations_vues",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797439085091,
+      "tag": "0038_transform_outbox_memory",
+      "breakpoints": true
     }
   ]
 }

@@ -16,3 +16,6 @@ export async function syncMailboxActivity(teamId: number, destinationId: number)
 
 // ── Cycle de vie d'une demande ──────────────────────────────────────────────────────────────
 export { leadSnapshot, notifyLead, prepareLeadDraft, remindPro, sendLeadDraft } from '@/lib/leads/workflow-ops';
+
+// ── Entretien quotidien (rapports, relances sans workflow, purge d'outbox) ────────────────
+export { runDailyMaintenance as dailyMaintenanceActivity } from '@/lib/leads/maintenance';

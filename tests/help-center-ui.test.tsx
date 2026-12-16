@@ -34,7 +34,8 @@ describe("Centre d’aide", () => {
     await user.click(screen.getByRole("button", { name: "Demander" }));
     expect(actions.askAssistantAction).toHaveBeenCalledWith("connecter un téléphone");
     const answer = await screen.findByRole("region", { name: "Réponse de l’assistant" });
-    expect(within(answer).getByText("Ouvrez Paramètres › Profils, puis « Connecter un appareil ».")).toBeInTheDocument();
+    // La région existe dès l’attente (« asking ») : on attend la réponse finale, pas seulement la section.
+    expect(await within(answer).findByText("Ouvrez Paramètres › Profils, puis « Connecter un appareil ».")).toBeInTheDocument();
     expect(within(answer).getByRole("link", { name: /Connecter un appareil à un profil par QR code/ })).toHaveAttribute("href", "/dashboard/aide/qr-code-appareil");
     await user.click(within(answer).getByRole("button", { name: "Écrire à l’équipe" }));
     const dialog = screen.getByRole("dialog", { name: "Écrire à l’équipe Aumatly" });

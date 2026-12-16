@@ -164,3 +164,22 @@ test('le couple répond pendant l’attente : nouvelle réponse préparée, pas 
   });
   assert.ok(!fake.log.includes('brouillon:relance'));
 });
+
+test('mise à jour du contexte pendant l’attente : la validation continue, rien n’est perdu', async (t) => {
+  if (unavailable) return t.skip(`serveur de test Temporal indisponible : ${unavailable}`);
+  const fake = fakeLead();
+  await run(fake, async (handle) => {
+    await until(() => fake.log.includes('notification:draft.ready'));
+    // Le professionnel bloque la date du mariage : le workflow est prévenu, il ne clôture pas et garde son brouillon.
+    await handle.signal('miseAJour');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await handle.query('etape'), 'attente_validation');
+    // Il valide ensuite : l'envoi part normalement (un signal de contexte ne consomme jamais une validation).
+    await handle.signal('valider', 'email');
+    await until(() => fake.log.includes('envoi:email'));
+    fake.activities.close();
+    await handle.signal('cloturer');
+    assert.equal(await handle.result(), 'cloturee');
+  });
+  assert.deepEqual(fake.log.slice(0, 3), ['brouillon:reponse', 'notification:draft.ready', 'envoi:email']);
+});
