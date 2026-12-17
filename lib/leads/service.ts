@@ -31,6 +31,15 @@ export { consumeUsage, releaseUsage } from '@/lib/leads/usage';
 const DAY = 24 * 60 * 60 * 1000;
 type Db = PgDatabase<any, any>;
 
+/** Vérifie côté service l'appartenance du dossier avant tout effet métier ou externe. */
+async function assertLeadInTeam(database: Db, teamId: number, leadId: number, lock = false): Promise<void> {
+  let query = database.select({ id: leads.id }).from(leads)
+    .where(and(eq(leads.id, leadId), eq(leads.teamId, teamId))).limit(1);
+  if (lock) query = query.for('update') as typeof query;
+  const [row] = await query;
+  if (!row) throw new Error('Demande introuvable dans cet espace.');
+}
+
 /**
  * Publication d'un événement métier : écrit dans l'outbox DANS la transaction (rien n'est perdu si le processus
  * meurt juste après le commit). Dispatcher désactivé volontairement (flag `outbox.dispatch` off) : l'appel
@@ -161,6 +170,7 @@ export async function buildKnowledgeText(teamId: number): Promise<string> {
 export async function createAiDraft(
   team: Team, lead: Lead, mode: 'reponse' | 'relance', instruction?: string, options: { idempotencyKey?: string } = {},
 ): Promise<DraftOutcome> {
+  await assertLeadInTeam(db, team.id, lead.id);
   const plan = planForTeam(team);
   if (!(await consumeUsage(team.id, 'aiDrafts', plan.aiDraftsPerMonth))) {
     return { ok: false, quota: true, error: `Vous avez utilisé vos ${plan.aiDraftsPerMonth} réponses IA du mois (forfait ${plan.name}).` };
@@ -192,7 +202,7 @@ export async function createAiDraft(
     }));
     if (!result.ok) return { ok: false, error: result.error };
     const { draft } = result;
-    await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
+    await db.delete(leadMessages).where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
     await db.insert(leadMessages).values({
       teamId: team.id, leadId: lead.id, kind: 'draft', subject: draft.subject, body: draft.body,
       aiGenerated: true, isFollowUp: mode === 'relance',
@@ -257,7 +267,8 @@ export async function recordSentMessage(
   const externalId = options.idempotencyKey ? `send:${options.idempotencyKey}`.slice(0, 255) : null;
   const status = lead.status === 'nouveau' ? 'repondu' : lead.status;
   const messageId = await db.transaction(async (tx) => {
-    await tx.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
+    await assertLeadInTeam(tx as unknown as Db, team.id, lead.id, true);
+    await tx.delete(leadMessages).where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
     const inserted = await tx.insert(leadMessages).values({
       teamId: team.id, leadId: lead.id, kind: 'sent', subject: message.subject, body: message.body,
       aiGenerated: message.aiGenerated, isFollowUp: message.isFollowUp, externalId,
@@ -270,7 +281,7 @@ export async function recordSentMessage(
       firstResponseAt: lead.firstResponseAt ?? now,
       lastContactAt: now,
       updatedAt: now,
-    }).where(eq(leads.id, lead.id));
+    }).where(and(eq(leads.id, lead.id), eq(leads.teamId, team.id)));
     await publishLeadEvent(
       tx as unknown as Db, team.id, 'lead.sent',
       { leadId: lead.id, draftMessageId: inserted[0]!.id, isFollowUp: message.isFollowUp },
@@ -291,6 +302,7 @@ export async function recordSentMessage(
  * workflow qui se chevauchent, ou une reprise après panne, n'envoient jamais deux fois.
  */
 export async function sendLeadEmail(team: Team, lead: Lead, message: { subject: string; body: string; isFollowUp: boolean; aiGenerated: boolean }, userId: number | null) {
+  await assertLeadInTeam(db, team.id, lead.id);
   if (!lead.email) return { ok: false as const, error: 'Cette demande n’a pas d’adresse e-mail.' };
   if (!emailConfigured()) return { ok: false as const, error: 'L’envoi d’e-mails n’est pas configuré (boîte Gmail du projet : GMAIL_USER et GMAIL_APP_PASSWORD).' };
   const profile = (await db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1))[0];
@@ -315,9 +327,10 @@ export async function sendLeadEmail(team: Team, lead: Lead, message: { subject: 
 /** Un nouveau message du client arrête la séquence de relance (message, état et événement : une seule transaction). */
 export async function recordReceivedMessage(team: Team, lead: Lead, body: string, externalId: string | null = null): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await assertLeadInTeam(tx as unknown as Db, team.id, lead.id, true);
     const inserted = await tx.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'received', body, externalId }).onConflictDoNothing().returning({ id: leadMessages.id });
     if (inserted.length === 0) return false;
-    await tx.update(leads).set({ nextFollowUpAt: null, lastContactAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, lead.id));
+    await tx.update(leads).set({ nextFollowUpAt: null, lastContactAt: new Date(), updatedAt: new Date() }).where(and(eq(leads.id, lead.id), eq(leads.teamId, team.id)));
     await publishLeadEvent(
       tx as unknown as Db, team.id, 'lead.replied', { leadId: lead.id },
       `lead.replied:lead:${lead.id}:m${inserted[0]!.id}`,
@@ -335,13 +348,14 @@ export async function updateLeadStatus(team: Team, lead: Lead, status: Lead['sta
   const following = (FOLLOW_UP_STATUSES as readonly string[]).includes(status);
   const reason = status === 'perdu' ? (lossReason ?? lead.lossReason ?? null)?.slice(0, 60) ?? null : null;
   await db.transaction(async (tx) => {
+    await assertLeadInTeam(tx as unknown as Db, team.id, lead.id, true);
     await tx.update(leads).set({
       status,
       signedAmount: status === 'gagne' ? signedAmount : lead.signedAmount,
       lossReason: reason,
       nextFollowUpAt: following ? lead.nextFollowUpAt ?? nextFollowUp(team, lead.followUpCount) : null,
       updatedAt: new Date(),
-    }).where(eq(leads.id, lead.id));
+    }).where(and(eq(leads.id, lead.id), eq(leads.teamId, team.id)));
     await publishLeadEvent(
       tx as unknown as Db, team.id, 'lead.status_changed',
       { leadId: lead.id, from: lead.status, to: status, ...(reason ? { lossReason: reason } : {}) },

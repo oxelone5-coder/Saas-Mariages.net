@@ -76,3 +76,31 @@
 ## 9. Journal des gates après fondations (16/12 ~17:50)
 - node tests + vitest 157/157 + tsc : verts avant email-send (log ~/gates/*).
 - Prochain : lib/email-send.ts (machine à états), intégration lib/email.ts, outbox dans lib/leads/service.ts.
+
+
+## Session Manus — 17/12/2026 (reprise concrète depuis le main distant)
+
+### Base et sauvegarde de cette session
+- Dépôt cloné depuis `oxelone5-coder/Saas-Mariages.net`; commit initial réellement observé : `5b4c4562aaeb22100a4a6e1f9c44e6c7d0a1b371` (main).
+- Sauvegarde vérifiée hors dépôt : `/home/ubuntu/aumatly-backup/START_COMMIT.txt`, `/home/ubuntu/aumatly-backup/aumatly-pre-transform.bundle` (`git bundle verify` OK), `/home/ubuntu/aumatly-backup/aumatly-workdir.tgz` (sans `.env*`, `node_modules`, `.next`). Le tag distant préexistant `backup/pre-transform` pointait ailleurs; il n’a pas été écrasé. Tag local distinct : `backup/pre-transform-5b4c4562aaeb`.
+- Branche locale de correction : `aumatly/2026-12-17-tenant-security`, issue de ce main. Aucun push/commit encore effectué à la mise à jour de ce fichier.
+
+### État vérifié et corrections réalisées
+- `main` inclut déjà L3–L4 (outbox, machine d’état d’envoi e-mail, relances Temporal). `lib/memory/`, pages mémoire/analytique et poste CRM multi-panneaux ne sont pas présents dans ce commit. Ne pas considérer les travaux annoncés dans l’ancien journal comme livrés dans cette copie sans vérifier le code.
+- P0 multi-tenant : dans `lib/leads/service.ts`, ajout d’une vérification serveur `teamId + leadId` avant génération IA, écriture d’un message envoyé/reçu, changement de statut et envoi d’e-mail; verrou du dossier durant les mutations transactionnelles; filtres de tenant ajoutés aux suppressions de brouillons et mises à jour. `tests/lead-events.server.ts` couvre l’usurpation d’un dossier B par l’équipe A et vérifie l’absence d’appel fournisseur, de messages, d’événement ou de changement d’état. Test ciblé : 8/8 réussis.
+- Dépendances : `npm audit fix` a appliqué des mises à jour compatibles dans le lockfile, notamment Next 15.5.31 (sans bascule majeure). Ajout d’un override `postcss: $postcss` pour que Next utilise la version PostCSS corrigée déjà verrouillée à la racine. `drizzle-kit`, `@tailwindcss/postcss`, `autoprefixer`, `postcss` et `tailwindcss` sont classés dans `devDependencies` (outils de génération/build, non utilisés par le code runtime). L’override `tar@8` a été retiré : il exige Node >=22 alors que README.md annonce Node 20+, et aurait donc rompu la compatibilité annoncée.
+- Risque restant mesuré : `npm audit --omit=dev` signale encore 4 vulnérabilités modérées liées à la chaîne `drizzle-kit` / `@esbuild-kit` (peer optionnel de Better Auth, présent comme outil de migration). L’audit complet indique en outre une vulnérabilité élevée `tar` dans la chaîne de build Tailwind; elle est hors dépendances runtime depuis le reclassement des outils CSS. Aucun `--force` ni upgrade majeur appliqué.
+
+### Gates exécutées sur un `npm ci` propre
+- `npm ci` : exit 0 (595 paquets ajoutés; npm signale encore les vulnérabilités indiquées ci-dessus).
+- `npm test` : exit 0; 907 tests dénombrés, 902 réussis, 0 échoué, 5 ignorés.
+- `npm run typecheck` : exit 0.
+- `npm run test:temporal` : exit 0, 6/6.
+- `npm run build` : exit 0.
+- `git diff --check` : propre avant mise à jour documentaire (à relancer avant commit).
+
+### Prochaines actions obligatoires, sans clôturer L0–L11
+1. Finaliser diff/docs, relire, rejouer gates touchées, commit sur la branche de travail et tenter le push autorisé sur le fork (sans upstream externe).
+2. Reprendre l’audit multi-tenant des autres services, Server Actions, routes API, exports, mémoire et notifications : le correctif présent ne prétend pas couvrir tout le dépôt.
+3. Continuer les lots manquants vérifiés dans le code : L5 ingestion durable / intégration outbox, L6 mémoire réellement implémentée (tables précréées seules ≠ fonction), L7 contexte IA explicable, L8 CRM analytique et poste, L9 uniquement si valeur, L10/L11 recette/documentation/intégration. Vérifier code et tests avant d’affirmer qu’un lot est terminé.
+4. Ne pas déployer en production, envoyer de vrais e-mails, payer ni modifier des données de production.

@@ -40,3 +40,14 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ### Ajout J-02 : test instable `help-center-ui` corrigé (L10-anticipé)
 - Cause : la région « Réponse de l’assistant » existe dès l’attente (`asking`) ; le test lisait le texte final sans attendre. 1 échec sur ~3 sur `main` (préexistant, sans lien avec le lot).
 - Correction du test (pas du produit) : `findByText` au lieu de `getByText`. 10/10 exécutions vertes.
+
+
+## J-03 — Garde d’appartenance tenant + hygiène des dépendances (17/12/2026)
+- Branche : `aumatly/2026-12-17-tenant-security`, base `5b4c4562aaeb22100a4a6e1f9c44e6c7d0a1b371`.
+- Problème confirmé : plusieurs mutations de `lib/leads/service.ts` utilisaient `lead.id` sans vérifier que ce dossier appartient à `team.id`. Les appels normaux recevaient des objets chargés en amont, mais le service ne garantissait pas lui-même cette frontière. Risque de défense en profondeur inter-tenant, surtout si un appelant fournit un mauvais couple équipe/dossier.
+- Correction : `assertLeadInTeam()` côté service; vérification avant génération/envoi; verrou et vérification dans les transactions de mutation; filtres d’équipe sur `leads` et `lead_messages`. Test adversarial ajouté pour `createAiDraft`, `recordSentMessage`, `recordReceivedMessage`, `sendLeadEmail`, `updateLeadStatus`, avec vérification qu’aucun effet externe ou mutation ne survient.
+- Dépendances : remises à jour par `npm audit fix` sans `--force`; `postcss` forcé vers la version verrouillée racine corrigée; les outils CSS/drizzle de build/migration déplacés en `devDependencies`. L’override de `tar@8.0.2` a été explicitement annulé, car la version exige Node >=22 alors que README annonce Node 20+.
+- Gates sur installation propre : `npm ci` rc=0; `npm test` rc=0 (902 pass, 0 fail, 5 skip sur 907); `npm run typecheck` rc=0; `npm run test:temporal` rc=0 (6/6); `npm run build` rc=0. Test ciblé lead-events : 8/8.
+- Audit sécurité restant : `npm audit --omit=dev` rc=1, 4 modérées (toolchain drizzle-kit/@esbuild-kit); audit complet ajoute 1 élevée `tar` dans la chaîne de build, écarté du runtime en classant Tailwind/PostCSS comme dépendances de développement. Pas de mise à jour majeure forcée faute de compatibilité démontrée Node 20.
+- [ ] Diff limité au lot; [x] tests/typecheck/build ciblés verts; [x] aucun test affaibli/skip ajouté; [x] scénario inter-équipe ajouté; [x] aucun e-mail réel/paiement/secret; [x] retour arrière décrit (revert du commit, migration inchangée); [x] STATE mis à jour.
+- À faire avant commit : relire le diff final avec les documents, vérifier `git diff --check`, commit cohérent; aucun push n’a encore été tenté.
