@@ -85,3 +85,9 @@
 - API mémoire disponible dans `app/api/memory/route.ts` avec GET/POST/PATCH et contexte authentifié.
 - Le brouillon IA récupère désormais une mémoire pertinente limitée au lead et journalise la récupération.
 - Prochaine étape obligatoire : tests d’intégration mémoire sur PGlite (provenance, versions, conflit, isolation inter-équipe), puis interface de consultation/correction et consolidation Temporal.
+
+## État après tests mémoire
+- `tests/memory.server.ts` est maintenant inclus dans `npm test`.
+- PGlite : provenance, versionnement, conflit et isolation inter-équipe validés.
+- Suite complète `npm test` : PASS.
+- Prochaine étape : UI de consultation/correction mémoire puis consolidation déterministe et orchestration Temporal.

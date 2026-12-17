@@ -61,3 +61,10 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Tests serveur ciblés outbox/lead : PASS, 22 tests.
 - Retour arrière : revert du commit de ce lot ; les tables mémoire existantes restent compatibles.
 - Gate post-API mémoire : PASS (`npm run gates`), sortie conservée dans `/tmp/aumatly-gates-after-memory-api.log`.
+
+## Lot tests mémoire multi-tenant
+- Ajout de `tests/memory.server.ts` sur PGlite réel.
+- Vérifie création avec provenance, version initiale et correction, conservation des versions, conflit de deux valeurs, préférence d’une entrée confirmée et absence de fuite entre équipes.
+- Test ciblé : PASS, 1 sous-test.
+- `npm test` complet après ajout : PASS.
+- Retour arrière : revert du commit ; le service et les migrations restent inchangés.
