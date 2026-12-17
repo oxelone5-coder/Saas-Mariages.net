@@ -138,3 +138,10 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Ajout de `/dashboard/automatisations/studio` avec rendu SVG des graphes automation_flows réels de l’espace.
 - Les flux affichent nœuds, liaisons, modèle, version et état ; aucun flux fictif n’est ajouté.
 - Typecheck et 10 tests navigation/textes : PASS.
+
+## Lot édition et dry-run du studio
+- Ajout d’un éditeur JSON version 1 pour les graphes automation_flows persistés.
+- Validation serveur : nœuds uniques, liaisons valides, déclencheur obligatoire et fin obligatoire.
+- Actions protégées par propriétaire et équipe : enregistrer, activer, mettre en pause ou remettre en brouillon.
+- Dry-run local déterministe : valide la structure sans exécuter d’action externe.
+- Typecheck et 10 tests navigation/textes : PASS.
