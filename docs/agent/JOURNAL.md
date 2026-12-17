@@ -92,3 +92,9 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Ajout de `POST /api/memory/consolidate`, authentifié par session et toujours limité à l’équipe courante.
 - Aucun accès DB dans le workflow Temporal : la consolidation reste une activité applicative appelée par le workflow de maintenance.
 - Typecheck : PASS ; mémoire : PASS ; test Temporal ignoré uniquement faute de `TEMPORAL_TEST_ADDRESS`.
+
+## Lot API versionnée mémoire et graphe
+- Ajout des alias `/api/aumatly/v1/memoire` et `/consolider` vers les handlers protégés existants.
+- Ajout de `/api/aumatly/v1/memoire/graphe`, limité à l’équipe courante et à 200 relations.
+- Aucune logique métier dupliquée ; les mêmes contrôles de session, origine et teamId restent appliqués.
+- Typecheck et test mémoire : PASS.

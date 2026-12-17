@@ -106,3 +106,8 @@
 - Consolidation quotidienne branchée sur `maintenanceWorkflow` via `runDailyMaintenance`.
 - Endpoint manuel `POST /api/memory/consolidate` disponible et team-scoped.
 - Prochaine étape : gate complète, puis console opérationnelle et tests panne/isolation G3-G8.
+
+## État après API versionnée
+- Contrats `/api/aumatly/v1/memoire`, `/consolider` et `/graphe` disponibles.
+- Les endpoints sont team-scoped et réutilisent les services mémoire natifs.
+- Prochaine étape : gate complète puis CRM multi-panneaux et gates de panne/isolation restantes.
