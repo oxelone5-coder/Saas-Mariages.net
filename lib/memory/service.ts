@@ -62,6 +62,7 @@ export async function writeMemory(input: MemoryWriteInput, database: Database = 
     if (supersedesId != null) {
       const [previous] = await tx.select().from(memoryEntries).where(and(eq(memoryEntries.id, supersedesId), eq(memoryEntries.teamId, input.teamId), isNull(memoryEntries.deletedAt))).limit(1);
       if (!previous) throw new Error('La mémoire à corriger est introuvable dans cet espace.');
+      if (previous.status === 'conflicted') throw new Error('Un conflit ouvert doit être résolu explicitement avant correction.');
       revision = previous.revision + 1;
     }
     const status = input.status ?? (input.validatedByUserId ? 'confirmed' : 'proposed');

@@ -19,7 +19,8 @@ const createSchema = z.object({
   sourceExcerpt: z.string().max(4000).optional(), trust: z.enum(['observed', 'derived', 'untrusted']).optional(),
   extractionMethod: z.string().max(24).optional(), confidence: z.number().int().min(0).max(100).optional(),
   importance: z.number().int().min(0).max(100).optional(), validFrom: z.coerce.date().nullable().optional(),
-  validTo: z.coerce.date().nullable().optional(), tags: z.array(z.string().max(80)).max(30).optional(), changeReason: z.string().max(1000).optional(),
+  validTo: z.coerce.date().nullable().optional(), supersedesId: z.number().int().positive().nullable().optional(),
+  tags: z.array(z.string().max(80)).max(30).optional(), changeReason: z.string().max(1000).optional(),
 }).strict();
 
 /** Lecture des connaissances confirmées uniquement. Les statuts proposés/conflits ne sont jamais des réponses métier. */
