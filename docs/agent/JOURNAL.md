@@ -68,3 +68,11 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Test ciblé : PASS, 1 sous-test.
 - `npm test` complet après ajout : PASS.
 - Retour arrière : revert du commit ; le service et les migrations restent inchangés.
+
+## Lot interface mémoire
+- Ajout de `/dashboard/memoire` : recherche locale, catégories, confiance, provenance, version et confirmation utilisateur.
+- Ajout de l’entrée Mémoire dans la navigation principale.
+- L’interface utilise exclusivement les données de l’équipe chargées par `requireTeam()` et la correction passe par l’API protégée.
+- Typecheck : PASS.
+- Test mémoire PGlite : PASS.
+- Retour arrière : revert du commit d’interface.

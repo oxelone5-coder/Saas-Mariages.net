@@ -91,3 +91,8 @@
 - PGlite : provenance, versionnement, conflit et isolation inter-équipe validés.
 - Suite complète `npm test` : PASS.
 - Prochaine étape : UI de consultation/correction mémoire puis consolidation déterministe et orchestration Temporal.
+
+## État après interface mémoire
+- Page `/dashboard/memoire` et navigation poussées dans le prochain commit.
+- Consultation et confirmation des connaissances disponibles ; l’historique reste conservé par le service mémoire.
+- Prochaine étape : consolidation déterministe, agents mémoire et orchestration Temporal/schedules.
