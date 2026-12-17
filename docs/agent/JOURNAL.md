@@ -56,3 +56,15 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ### J-03 — Handoff Git
 - Commit local : `3c497ac` sur `aumatly/2026-12-17-tenant-security`; aucun commit sur `main`.
 - Push de la branche essayé vers `origin` puis refusé avant toute écriture distante : `fatal: could not read Username for 'https://github.com': terminal prompts disabled`. Le connecteur GitHub n’est pas disponible/authentifié dans cette session. L’intégration distante attend le rétablissement d’accès; aucun contournement de protection ou de contrôle.
+
+
+## J-04 — L6 mémoire native, première tranche (17/12/2026)
+- Le schéma/migration 0038 contenait déjà les tables, mais aucun service mémoire actif dans `main`. Les modules de `origin/transform` étaient incompatibles avec les colonnes actuelles; ils n’ont pas été fusionnés.
+- Services ajoutés : écriture atomique avec provenance/versions, recherche `tsvector` français + ILIKE tenant-scoped, validité temporelle, gestion de conflits sans choix automatique, résolution explicitement humaine avec historique, contexte IA borné et journal de récupération sans texte de message.
+- Routes API portail : lecture/écriture de propositions mémoire et liste/résolution des conflits; auth d’équipe, contrôle d’origine, Zod et flag mémoire. Liens vers `lead` et `sourceId` vérifiés sur le même team.
+- Intégration `createAiDraft` contrôlée par `memory.retrieval_in_draft`; les connaissances récupérées sont balisées comme données et non comme consignes. Aucun appel IA/e-mail externe ajouté.
+- Test PGlite `tests/memory.server.ts` et ajout au script canonique : isolation inter-équipe, source étrangère refusée, proposition non consultable, conflit non confirmé, résolution humaine versionnée.
+- Gates : `npm test` exit 0; `npm run typecheck` exit 0; `npm run test:temporal` 6/6; `npm run build` exit 0; test ciblé mémoire et test combiné mémoire/demandes exit 0; `git diff --check` propre avant la mise à jour documentaire.
+- **Portée incomplète** : consolidation, UI mémoire/graphe, endpoints de confirmation/rejet/correction d’entrées hors conflits, propositions IA et budget tokens restent à implémenter; les lots L7–L11 restent ouverts.
+- GitHub : activation du connecteur confirmée par Manus après la confirmation utilisateur; vérifier maintenant l’accès Git d’écriture avant le push.
+- Checklist 20.4 : tests verts et scénario adversarial ajoutés; aucun changement de schéma; pas de données de production, e-mail réel, paiement ou déploiement.
