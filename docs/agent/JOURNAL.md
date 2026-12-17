@@ -123,3 +123,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Ajout des actions serveur de réconciliation des e-mails incertains et de reprise des événements outbox en lettre morte.
 - Accès réservé au propriétaire de l’espace, contrôle d’identifiant team-scoped, confirmation avant action et revalidation de la console.
 - Une réconciliation marque explicitement envoyé ou non envoyé ; elle ne relance jamais automatiquement un e-mail incertain.
+
+## Recette E2E
+- `npm run e2e` après installation de Chromium Playwright : 49 tests passés, 1 ignoré volontairement.
+- Le cas ignoré est le parcours deux appareils, exécuté une seule fois sur le projet ordinateur ; le skip sur téléphone est déclaré dans le test.
+- La recette couvre les pages publiques, authentification, espace prestataire, demandes, devis, fichiers, export, appels, menu, tableur, équipe, aide et automatisations.

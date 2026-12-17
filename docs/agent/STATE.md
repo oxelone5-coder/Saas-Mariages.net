@@ -135,3 +135,8 @@
 - La console Système permet maintenant de trancher un e-mail incertain et de rejouer un événement outbox mort.
 - Les actions sont réservées au propriétaire, protégées par équipe et journalisées dans les tables existantes.
 - Prochaine étape : gate complète, puis recette E2E et vérification finale des manques L7-L11.
+
+## Recette E2E validée
+- Playwright : 49 passés, 1 ignoré volontairement sur 50.
+- Le test ignoré est la duplication du parcours multi-appareils sur le projet téléphone ; le parcours est passé sur ordinateur avec un second contexte téléphone.
+- Aucune régression E2E observée après les lots mémoire, CRM et console Système.
