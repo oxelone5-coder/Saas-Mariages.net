@@ -140,3 +140,8 @@
 - Playwright : 49 passés, 1 ignoré volontairement sur 50.
 - Le test ignoré est la duplication du parcours multi-appareils sur le projet téléphone ; le parcours est passé sur ordinateur avec un second contexte téléphone.
 - Aucune régression E2E observée après les lots mémoire, CRM et console Système.
+
+## État après analyse
+- `/dashboard/analyse` couvre les indicateurs réels du funnel CRM, les délais, pertes et hypothèses explicables.
+- Les prévisions avancées et comparaisons temporelles restent volontairement non calculées tant qu’un volume de données et une définition stable ne les justifient pas.
+- Prochaine étape : gate complète, puis audit final des fonctionnalités L7-L11 restantes.

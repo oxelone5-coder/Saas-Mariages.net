@@ -128,3 +128,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - `npm run e2e` après installation de Chromium Playwright : 49 tests passés, 1 ignoré volontairement.
 - Le cas ignoré est le parcours deux appareils, exécuté une seule fois sur le projet ordinateur ; le skip sur téléphone est déclaré dans le test.
 - La recette couvre les pages publiques, authentification, espace prestataire, demandes, devis, fichiers, export, appels, menu, tableur, équipe, aide et automatisations.
+
+## Lot analyse
+- Ajout de `/dashboard/analyse` avec funnel des statuts, délai médian de première réponse, montant moyen signé et motifs de perte.
+- Les indicateurs sont calculés à partir des demandes de l’espace courant ; les hypothèses et limites sont affichées dans l’interface.
+- Navigation, typecheck et 10 tests navigation/textes : PASS.
