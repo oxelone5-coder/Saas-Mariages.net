@@ -40,3 +40,101 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ### Ajout J-02 : test instable `help-center-ui` corrigé (L10-anticipé)
 - Cause : la région « Réponse de l’assistant » existe dès l’attente (`asking`) ; le test lisait le texte final sans attendre. 1 échec sur ~3 sur `main` (préexistant, sans lien avec le lot).
 - Correction du test (pas du produit) : `findByText` au lieu de `getByText`. 10/10 exécutions vertes.
+
+--- PRE-FLIGHT APPEND ---
+- 17/12/2026 : clone complet, sauvegarde /home/ubuntu/aumatly-backup vérifiée (bundle complet), travail sur aumatly/transform-v3.
+
+## Lot L0-L2 — validation et commit
+- `npm run typecheck` : PASS.
+- `npm test` : PASS, 41 tests.
+- `npm run gates` : PASS après correction de G2 pour Drizzle Kit installé ; migration générée uniquement sous `.data/migrations-gate`.
+- `npm run build` : PASS dans la gate.
+- Relecture adverse : aucun `after()`/déclenchement direct Gmail restant sur les chemins modifiés ; le fallback legacy est post-commit et conditionné à l’outbox désactivée.
+- Retour arrière : revert du commit de ce lot ou restauration depuis `backup/pre-transform`.
+- Commit préparé : fondations ingestion durable, mémoire versionnée, gates CI et documentation initiale.
+
+## Lot mémoire applicative — API et brouillons IA
+- Ajout de `app/api/memory/route.ts` : GET recherche, POST écriture provenance, PATCH correction utilisateur.
+- Toutes les opérations utilisent le contexte de session et forcent `teamId` côté serveur ; aucune équipe n’est acceptée depuis le payload.
+- `createAiDraft` récupère le contexte mémoire limité au lead et journalise la récupération via `buildMemoryContext` ; les contenus non confirmés sont explicitement signalés au modèle.
+- `npm run typecheck` : PASS.
+- Tests serveur ciblés outbox/lead : PASS, 22 tests.
+- Retour arrière : revert du commit de ce lot ; les tables mémoire existantes restent compatibles.
+- Gate post-API mémoire : PASS (`npm run gates`), sortie conservée dans `/tmp/aumatly-gates-after-memory-api.log`.
+
+## Lot tests mémoire multi-tenant
+- Ajout de `tests/memory.server.ts` sur PGlite réel.
+- Vérifie création avec provenance, version initiale et correction, conservation des versions, conflit de deux valeurs, préférence d’une entrée confirmée et absence de fuite entre équipes.
+- Test ciblé : PASS, 1 sous-test.
+- `npm test` complet après ajout : PASS.
+- Retour arrière : revert du commit ; le service et les migrations restent inchangés.
+
+## Lot interface mémoire
+- Ajout de `/dashboard/memoire` : recherche locale, catégories, confiance, provenance, version et confirmation utilisateur.
+- Ajout de l’entrée Mémoire dans la navigation principale.
+- L’interface utilise exclusivement les données de l’équipe chargées par `requireTeam()` et la correction passe par l’API protégée.
+- Typecheck : PASS.
+- Test mémoire PGlite : PASS.
+- Retour arrière : revert du commit d’interface.
+- Correction post-gate UI : Mémoire rattachée aux réglages pour préserver les huit entrées principales ; textes conformes aux règles éditoriales.
+- Tests navigation/textes : 10/10 PASS.
+- `npm run gates` relancé : PASS.
+
+## Lot consolidation mémoire déterministe
+- Ajout de `consolidateMemory(teamId, database)`.
+- Fusion uniquement des contenus strictement identiques, avec `supersededBy` et `deletedAt` sur le doublon.
+- Les contenus différents ne sont jamais fusionnés ; les conflits ouverts sont comptés dans le run.
+- Chaque exécution écrit `memory_consolidation_runs` avec statut, compteurs et rapport sans données personnelles.
+- Typecheck et test PGlite mémoire : PASS.
+
+## Lot consolidation planifiée
+- Le maintenance quotidien Temporal existant consolide désormais chaque équipe quand `memory.consolidation` est actif.
+- Ajout de `POST /api/memory/consolidate`, authentifié par session et toujours limité à l’équipe courante.
+- Aucun accès DB dans le workflow Temporal : la consolidation reste une activité applicative appelée par le workflow de maintenance.
+- Typecheck : PASS ; mémoire : PASS ; test Temporal ignoré uniquement faute de `TEMPORAL_TEST_ADDRESS`.
+
+## Lot API versionnée mémoire et graphe
+- Ajout des alias `/api/aumatly/v1/memoire` et `/consolider` vers les handlers protégés existants.
+- Ajout de `/api/aumatly/v1/memoire/graphe`, limité à l’équipe courante et à 200 relations.
+- Aucune logique métier dupliquée ; les mêmes contrôles de session, origine et teamId restent appliqués.
+- Typecheck et test mémoire : PASS.
+
+## Lot interface graphe mémoire
+- Ajout de `/dashboard/graphe` listant les relations réellement présentes, limitées à l’équipe par `requireTeam()`.
+- Ajout de l’onglet Graphe mémoire dans les réglages sans modifier les huit entrées principales.
+- Typecheck : PASS ; test mémoire serveur : PASS ; navigation/textes : 10/10 PASS.
+
+## Lot poste CRM
+- Ajout de `/dashboard/poste` avec trois panneaux team-scoped : demandes récentes, conversation et mémoire liée.
+- Les liens renvoient aux fiches réelles et aucune donnée fictive n’est injectée.
+- Ajout de l’onglet Poste CRM.
+- Typecheck et tests navigation/textes : PASS.
+
+## Lot gates G3/G5/G7
+- `scripts/gates.mjs` exécute désormais explicitement le test d’isolation mémoire (G3), le test de fiabilité outbox (G5) et les tests Temporal (G7).
+- Le rapport `.data/gates.json` conserve le statut de chaque gate ; les tests Temporal restent compatibles avec l’absence de serveur en marquant les cas indisponibles comme ignorés.
+
+## Lot console opérationnelle
+- Ajout de `/dashboard/systeme`, team-scoped, avec état réel de la file outbox, des envois d’e-mails, des agents, des consolidations mémoire, des escalades et des drapeaux locaux.
+- Aucun corps d’e-mail ni contenu personnel n’est affiché ; les événements sont limités et les statuts incertains restent explicitement visibles.
+- Navigation et conventions UI validées : typecheck et 10 tests navigation/textes PASS.
+
+## Lot actions opératoires
+- Ajout des actions serveur de réconciliation des e-mails incertains et de reprise des événements outbox en lettre morte.
+- Accès réservé au propriétaire de l’espace, contrôle d’identifiant team-scoped, confirmation avant action et revalidation de la console.
+- Une réconciliation marque explicitement envoyé ou non envoyé ; elle ne relance jamais automatiquement un e-mail incertain.
+
+## Recette E2E
+- `npm run e2e` après installation de Chromium Playwright : 49 tests passés, 1 ignoré volontairement.
+- Le cas ignoré est le parcours deux appareils, exécuté une seule fois sur le projet ordinateur ; le skip sur téléphone est déclaré dans le test.
+- La recette couvre les pages publiques, authentification, espace prestataire, demandes, devis, fichiers, export, appels, menu, tableur, équipe, aide et automatisations.
+
+## Lot analyse
+- Ajout de `/dashboard/analyse` avec funnel des statuts, délai médian de première réponse, montant moyen signé et motifs de perte.
+- Les indicateurs sont calculés à partir des demandes de l’espace courant ; les hypothèses et limites sont affichées dans l’interface.
+- Navigation, typecheck et 10 tests navigation/textes : PASS.
+
+## Lot studio automatisations
+- Ajout de `/dashboard/automatisations/studio` avec rendu SVG des graphes automation_flows réels de l’espace.
+- Les flux affichent nœuds, liaisons, modèle, version et état ; aucun flux fictif n’est ajouté.
+- Typecheck et 10 tests navigation/textes : PASS.

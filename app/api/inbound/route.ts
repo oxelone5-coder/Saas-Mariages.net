@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
-import { after, NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { ingestEmail, type IncomingEmail } from '@/lib/leads/ingest';
-import { handleNewLead } from '@/lib/leads/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,7 +49,7 @@ export async function POST(request: NextRequest) {
   const result = await ingestEmail(await readEmail(request));
   if (result.status === 'unknown_recipient') return NextResponse.json({ error: 'unknown_recipient' }, { status: 202 });
   if (result.status !== 'created') return NextResponse.json(result);
-  // Le brouillon est préparé après la réponse au fournisseur d'e-mail, pour ne pas le faire attendre.
-  after(() => handleNewLead(result.team, result.lead));
+  // La création et `lead.created` sont déjà atomiques. Le dispatcher/outbox ou le fallback
+  // historique prend le relais ; aucun traitement métier post-réponse n'est requis ici.
   return NextResponse.json({ status: 'created', leadId: result.leadId }, { status: 201 });
 }

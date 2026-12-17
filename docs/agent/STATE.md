@@ -76,3 +76,77 @@
 ## 9. Journal des gates après fondations (16/12 ~17:50)
 - node tests + vitest 157/157 + tsc : verts avant email-send (log ~/gates/*).
 - Prochain : lib/email-send.ts (machine à états), intégration lib/email.ts, outbox dans lib/leads/service.ts.
+- Lot en cours : ingestion durable, service mémoire natif, gates G0-G8 et CI.
+
+## État au 2026-12-17 — après API mémoire
+- Branche distante : `aumatly/transform-v3`.
+- Dernier commit poussé : `fb82c28 feat(memory): expose tenant-scoped API and draft context`.
+- `npm run gates` post-API : PASS (G0, typecheck, tests, build, génération migration isolée, scan Temporal).
+- API mémoire disponible dans `app/api/memory/route.ts` avec GET/POST/PATCH et contexte authentifié.
+- Le brouillon IA récupère désormais une mémoire pertinente limitée au lead et journalise la récupération.
+- Prochaine étape obligatoire : tests d’intégration mémoire sur PGlite (provenance, versions, conflit, isolation inter-équipe), puis interface de consultation/correction et consolidation Temporal.
+
+## État après tests mémoire
+- `tests/memory.server.ts` est maintenant inclus dans `npm test`.
+- PGlite : provenance, versionnement, conflit et isolation inter-équipe validés.
+- Suite complète `npm test` : PASS.
+- Prochaine étape : UI de consultation/correction mémoire puis consolidation déterministe et orchestration Temporal.
+
+## État après interface mémoire
+- Page `/dashboard/memoire` et navigation poussées dans le prochain commit.
+- Consultation et confirmation des connaissances disponibles ; l’historique reste conservé par le service mémoire.
+- Prochaine étape : consolidation déterministe, agents mémoire et orchestration Temporal/schedules.
+
+## État après consolidation déterministe
+- `consolidateMemory` est implémentée et couverte par PGlite.
+- Doublons stricts fusionnés ; contradictions conservées ouvertes ; exécution tracée par équipe.
+- Prochaine étape : endpoint protégé de déclenchement et branchement Temporal/schedule.
+
+## État après branchement Temporal
+- Consolidation quotidienne branchée sur `maintenanceWorkflow` via `runDailyMaintenance`.
+- Endpoint manuel `POST /api/memory/consolidate` disponible et team-scoped.
+- Prochaine étape : gate complète, puis console opérationnelle et tests panne/isolation G3-G8.
+
+## État après API versionnée
+- Contrats `/api/aumatly/v1/memoire`, `/consolider` et `/graphe` disponibles.
+- Les endpoints sont team-scoped et réutilisent les services mémoire natifs.
+- Prochaine étape : gate complète puis CRM multi-panneaux et gates de panne/isolation restantes.
+
+## État après interface graphe
+- `/dashboard/graphe` est disponible pour consulter les relations mémoire réelles.
+- Les routes mémoire, la page mémoire et le graphe sont maintenant accessibles dans l’espace authentifié.
+- Prochaine étape : gate complète puis CRM multi-panneaux, console ops et recette des gates G3-G8.
+
+## État après poste CRM
+- `/dashboard/poste` fournit le premier poste multi-panneaux réel : demandes, échanges et mémoire.
+- Les interactions avancées et panneaux supplémentaires restent à compléter dans L7-L10.
+- Prochaine étape : gate complète, tests d’isolation/pannes et console opérationnelle.
+
+## Gates renforcées
+- G3 isolation mémoire, G5 fiabilité outbox et G7 tests Temporal sont maintenant des étapes officielles de `npm run gates`.
+- G6/G8 nécessitent encore une recette d’intégration contrôlée et une vérification opérationnelle finale.
+
+## État après console opérationnelle
+- `/dashboard/systeme` fournit une vue de contrôle réelle et team-scoped des sous-systèmes Aumatly.
+- Les actions de réconciliation d’un e-mail incertain et de reprise outbox restent à brancher avec confirmation et journalisation.
+- Prochaine étape : gate complète puis actions opératoires et recette E2E.
+
+## État après actions opératoires
+- La console Système permet maintenant de trancher un e-mail incertain et de rejouer un événement outbox mort.
+- Les actions sont réservées au propriétaire, protégées par équipe et journalisées dans les tables existantes.
+- Prochaine étape : gate complète, puis recette E2E et vérification finale des manques L7-L11.
+
+## Recette E2E validée
+- Playwright : 49 passés, 1 ignoré volontairement sur 50.
+- Le test ignoré est la duplication du parcours multi-appareils sur le projet téléphone ; le parcours est passé sur ordinateur avec un second contexte téléphone.
+- Aucune régression E2E observée après les lots mémoire, CRM et console Système.
+
+## État après analyse
+- `/dashboard/analyse` couvre les indicateurs réels du funnel CRM, les délais, pertes et hypothèses explicables.
+- Les prévisions avancées et comparaisons temporelles restent volontairement non calculées tant qu’un volume de données et une définition stable ne les justifient pas.
+- Prochaine étape : gate complète, puis audit final des fonctionnalités L7-L11 restantes.
+
+## État après studio automatisations
+- Le studio visualise désormais les graphes persistés et team-scoped des automatisations.
+- L’édition graphique et le dry-run restent à compléter si des flux réels nécessitent ces opérations ; le studio ne masque pas l’absence de données.
+- Prochaine étape : gate complète puis intégration finale des lots validés dans main.

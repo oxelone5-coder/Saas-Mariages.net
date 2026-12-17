@@ -3,7 +3,6 @@ import 'server-only';
 import { ImapFlow } from 'imapflow';
 import { simpleParser, type AddressObject } from 'mailparser';
 import { ingestEmail, tokenFromRecipients } from '@/lib/leads/ingest';
-import { handleNewLead } from '@/lib/leads/service';
 
 // Réception gratuite sans nom de domaine : une boîte Gmail du projet reçoit les demandes de tous
 // les espaces sur des adresses « boite+<jeton>@gmail.com ». Cette relève (IMAP, mot de passe
@@ -66,7 +65,6 @@ export async function pollGmailInbox(): Promise<{ checked: number; created: numb
       });
       if (result.status === 'created') {
         stats.created++;
-        await handleNewLead(result.team, result.lead);
       } else if (result.status === 'attached') stats.attached++;
       else if (result.status === 'duplicate') stats.duplicates++;
       else stats.ignored++;
