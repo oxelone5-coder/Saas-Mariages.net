@@ -77,3 +77,11 @@
 - node tests + vitest 157/157 + tsc : verts avant email-send (log ~/gates/*).
 - Prochain : lib/email-send.ts (machine à états), intégration lib/email.ts, outbox dans lib/leads/service.ts.
 - Lot en cours : ingestion durable, service mémoire natif, gates G0-G8 et CI.
+
+## État au 2026-12-17 — après API mémoire
+- Branche distante : `aumatly/transform-v3`.
+- Dernier commit poussé : `fb82c28 feat(memory): expose tenant-scoped API and draft context`.
+- `npm run gates` post-API : PASS (G0, typecheck, tests, build, génération migration isolée, scan Temporal).
+- API mémoire disponible dans `app/api/memory/route.ts` avec GET/POST/PATCH et contexte authentifié.
+- Le brouillon IA récupère désormais une mémoire pertinente limitée au lead et journalise la récupération.
+- Prochaine étape obligatoire : tests d’intégration mémoire sur PGlite (provenance, versions, conflit, isolation inter-équipe), puis interface de consultation/correction et consolidation Temporal.

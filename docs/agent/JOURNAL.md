@@ -60,3 +60,4 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - `npm run typecheck` : PASS.
 - Tests serveur ciblés outbox/lead : PASS, 22 tests.
 - Retour arrière : revert du commit de ce lot ; les tables mémoire existantes restent compatibles.
+- Gate post-API mémoire : PASS (`npm run gates`), sortie conservée dans `/tmp/aumatly-gates-after-memory-api.log`.
