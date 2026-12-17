@@ -1,5 +1,5 @@
 import {
-  BrainCircuit, CalendarDays, FileSignature, FolderOpen, Inbox, LayoutDashboard, ListChecks, Mail, Settings, Table2, type LucideIcon,
+  CalendarDays, FileSignature, FolderOpen, Inbox, LayoutDashboard, ListChecks, Mail, Settings, Table2, type LucideIcon,
 } from 'lucide-react';
 
 export type Counter = 'newLeads' | 'mailsToReview' | 'todo' | 'tasks';
@@ -40,7 +40,6 @@ export const NAVIGATION: NavItem[] = [
     tabs: [{ href: '/dashboard/tarifs', label: 'Prestations' }, { href: '/dashboard/contrats', label: 'Contrats et paiements' }],
   },
   { href: '/dashboard/tableur', label: 'Tableur', icon: Table2 },
-  { href: '/dashboard/memoire', label: 'Mémoire', icon: BrainCircuit },
   {
     href: '/dashboard/fichiers', label: 'Fichiers', icon: FolderOpen,
     tabs: [{ href: '/dashboard/fichiers', label: 'Drive' }, { href: '/dashboard/documents', label: 'Documents' }],
@@ -59,6 +58,7 @@ export const SETTINGS: NavItem = {
     { href: '/dashboard/abonnement', label: 'Abonnement' },
     { href: '/dashboard/export', label: 'Mes données' },
     { href: '/dashboard/activite', label: 'Journal' },
+    { href: '/dashboard/memoire', label: 'Mémoire métier' },
     { href: '/dashboard/compte', label: 'Compte' },
   ],
   also: ['/dashboard/parametres/ia', '/dashboard/parametres/salutation', '/dashboard/parametres/automatisations', '/dashboard/aide'],

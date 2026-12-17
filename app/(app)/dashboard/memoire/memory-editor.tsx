@@ -29,9 +29,9 @@ export function MemoryEditor({ initialEntries }: { initialEntries: Entry[] }) {
       <div className="divide-y rounded-md border">
         {visible.map((entry) => (
           <article key={entry.id} className="space-y-2 p-4">
-            <div className="flex flex-wrap items-center gap-2"><h3 className="font-medium">{entry.title}</h3><Badge variant="outline">{entry.kind}</Badge><Badge variant={entry.trust === 'confirmed' ? 'default' : 'secondary'}>{entry.trust} · {entry.confidence}%</Badge></div>
+            <div className="flex flex-wrap items-center gap-2"><h3 className="font-medium">{entry.title}</h3><Badge variant="outline">{entry.kind}</Badge><Badge variant={entry.trust === 'confirmed' ? 'default' : 'secondary'}>{entry.trust} - {entry.confidence}%</Badge></div>
             <p className="text-sm leading-6">{entry.content}</p>
-            <p className="text-muted-foreground text-xs">Version {entry.revision} · catégorie {entry.category} · source {entry.sourceId ?? 'inconnue'}</p>
+            <p className="text-muted-foreground text-xs">Version {entry.revision} - catégorie {entry.category} - source {entry.sourceId ?? 'inconnue'}</p>
             {entry.trust !== 'confirmed' && <Button type="button" size="sm" variant="outline" disabled={busy === entry.id} onClick={() => confirm(entry)}>{busy === entry.id ? 'Confirmation…' : 'Confirmer cette connaissance'}</Button>}
           </article>
         ))}

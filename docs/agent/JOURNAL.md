@@ -76,3 +76,6 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Typecheck : PASS.
 - Test mémoire PGlite : PASS.
 - Retour arrière : revert du commit d’interface.
+- Correction post-gate UI : Mémoire rattachée aux réglages pour préserver les huit entrées principales ; textes conformes aux règles éditoriales.
+- Tests navigation/textes : 10/10 PASS.
+- `npm run gates` relancé : PASS.

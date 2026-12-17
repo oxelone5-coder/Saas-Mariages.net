@@ -14,11 +14,11 @@ export default async function MemoryPage() {
   const entries = await searchMemory({ teamId: team.id, limit: 50 }, db);
   return (
     <>
-      <PageHeader title="Mémoire métier" description="Ce qu’Aumatly croit savoir de votre activité, avec sa provenance et son niveau de confiance." />
+      <PageHeader title="Mémoire métier" description="Connaissances de votre activité, avec provenance et confiance." />
       <Card>
         <CardHeader>
           <CardTitle>Connaissances enregistrées</CardTitle>
-          <CardDescription>Une correction conserve l’historique. Les informations non confirmées restent signalées à l’assistant.</CardDescription>
+          <CardDescription>Les corrections gardent l’historique et signalent les informations à vérifier.</CardDescription>
         </CardHeader>
         <CardContent>
           <MemoryEditor initialEntries={entries.map((entry) => ({
