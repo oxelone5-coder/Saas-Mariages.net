@@ -3,7 +3,7 @@ import { and, desc, eq, gte, gt, ilike, inArray, isNull, lte, ne, or, sql } from
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { db } from '@/lib/db/drizzle';
 import {
-  leads, memoryConflicts, memoryEntries, memoryEntryVersions, memoryRelations, memorySources,
+  leads, memoryConflicts, memoryConsolidationRuns, memoryEntries, memoryEntryVersions, memoryRelations, memorySources,
   type MemoryEntry, type MemoryStatus,
 } from '@/lib/db/schema';
 import type { MemorySearchQuery, MemoryWriteInput } from './types';
@@ -11,6 +11,7 @@ import type { MemorySearchQuery, MemoryWriteInput } from './types';
 type Database = PgDatabase<any, any>;
 const bounded = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Math.trunc(n)));
 const asArray = <T>(value: T | T[] | undefined): T[] | undefined => value === undefined ? undefined : Array.isArray(value) ? value : [value];
+const normalizeMemoryText = (value: string) => value.normalize('NFKC').toLocaleLowerCase('fr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function versionValues(entry: MemoryEntry, values: { changeType: 'created' | 'confirmed' | 'rejected' | 'corrected' | 'conflict_detected' | 'deprecated'; changeReason?: string | null; changedBy: 'system' | 'user' | 'agent'; userId?: number | null }) {
   return {
@@ -93,7 +94,7 @@ export async function writeMemory(input: MemoryWriteInput, database: Database = 
         inArray(memoryEntries.status, ['confirmed', 'proposed', 'conflicted']), isNull(memoryEntries.deletedAt), isNull(memoryEntries.supersededBy),
       )).limit(50);
       for (const other of others) {
-        if (other.content.trim().toLocaleLowerCase('fr') === created.content.trim().toLocaleLowerCase('fr')) continue;
+        if (normalizeMemoryText(other.content) === normalizeMemoryText(created.content)) continue;
         const [conflict] = await tx.insert(memoryConflicts).values({
           teamId: input.teamId, conceptKey: created.conceptKey,
           entryAId: Math.min(other.id, created.id), entryBId: Math.max(other.id, created.id),
@@ -187,3 +188,37 @@ async function changeStatus(teamId: number, id: number, userId: number, status: 
 }
 export const confirmMemory = (teamId: number, id: number, userId: number, database: Database = db) => changeStatus(teamId, id, userId, 'confirmed', database);
 export const rejectMemory = (teamId: number, id: number, userId: number, database: Database = db) => changeStatus(teamId, id, userId, 'rejected', database);
+
+/** Repère les doublons stricts et les soumet à revue; aucune entrée n'est fusionnée ni supprimée automatiquement. */
+export async function consolidateMemory(teamId: number, trigger: 'manual' | 'schedule' | 'workflow' = 'manual', database: Database = db) {
+  if (!Number.isSafeInteger(teamId) || teamId <= 0) throw new Error('Équipe mémoire invalide.');
+  const [run] = await database.insert(memoryConsolidationRuns).values({ teamId, trigger, status: 'running' }).returning();
+  if (!run) throw new Error('Impossible de démarrer la consolidation mémoire.');
+  try {
+    const entries = await database.select().from(memoryEntries).where(and(
+      eq(memoryEntries.teamId, teamId), inArray(memoryEntries.status, ['confirmed', 'proposed']),
+      isNull(memoryEntries.deletedAt), isNull(memoryEntries.supersededBy),
+    )).orderBy(desc(memoryEntries.importance), desc(memoryEntries.confidence), desc(memoryEntries.updatedAt)).limit(500);
+    const groups = new Map<string, MemoryEntry[]>();
+    for (const entry of entries) {
+      if (!entry.conceptKey) continue;
+      const normalized = normalizeMemoryText(entry.content);
+      if (!normalized) continue;
+      const key = JSON.stringify([entry.kind, entry.category, entry.conceptKey.trim().toLocaleLowerCase('fr'), entry.subjectType, entry.subjectId, normalized]);
+      groups.set(key, [...(groups.get(key) ?? []), entry]);
+    }
+    const proposals = [...groups.values()].filter((group) => group.length > 1).map((group) => {
+      const ranked = [...group].sort((a, b) => Number(b.status === 'confirmed') - Number(a.status === 'confirmed') || b.confidence - a.confidence || b.importance - a.importance || a.id - b.id);
+      return { conceptKey: ranked[0]!.conceptKey, title: ranked[0]!.title, entryIds: ranked.map(({ id }) => id), preferredEntryId: ranked[0]!.id, requiresHumanReview: true as const };
+    });
+    const report = { algorithm: 'exact_duplicate_v1', examinedCount: entries.length, automaticMerges: 0, proposals };
+    const [completed] = await database.update(memoryConsolidationRuns).set({
+      status: 'completed', proposed: proposals.length, merged: 0, report, finishedAt: new Date(),
+    }).where(and(eq(memoryConsolidationRuns.id, run.id), eq(memoryConsolidationRuns.teamId, teamId))).returning();
+    return completed;
+  } catch (error) {
+    await database.update(memoryConsolidationRuns).set({ status: 'failed', error: 'Échec de consolidation mémoire.', finishedAt: new Date() })
+      .where(and(eq(memoryConsolidationRuns.id, run.id), eq(memoryConsolidationRuns.teamId, teamId)));
+    throw error;
+  }
+}

@@ -69,3 +69,11 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - **Portée incomplète** : consolidation, UI graphe, tests dédiés des routes/actions, propositions IA et budget tokens restent à implémenter; les lots L7–L11 restent ouverts.
 - GitHub : accès d’écriture actif; PR #1 ouverte vers `main` sur `oxelone5-coder/Saas-Mariages.net`. Commit `67101d8` (interface/actions mémoire) poussé sur `aumatly/2026-12-17-tenant-security`; arbre de travail propre après publication.
 - Checklist 20.4 : tests verts et scénario adversarial ajoutés; aucun changement de schéma; pas de données de production, e-mail réel, paiement ou déploiement.
+
+## J-05 — Consolidation mémoire déterministe (17/12/2026)
+- `consolidateMemory(teamId, trigger)` traite jusqu’à 500 entrées courantes non supprimées, confirmées ou proposées. Il détecte uniquement les doublons de texte exactement normalisés partageant le même concept et le même sujet; priorité de revue : confirmé, confiance, importance, identifiant.
+- Chaque groupe produit un `memory_consolidation_runs.report` tenant-scoped, avec identifiants, entrée préférée et `requiresHumanReview: true`. Le traitement n’altère, ne fusionne et ne supprime aucune mémoire; les exécutions répétées restent sans effets métier. Un échec est marqué `failed` avec erreur générique, sans stocker le texte de mémoire.
+- Tests ajoutés dans `tests/memory.server.ts` : rapport et groupe attendus, préférence à la connaissance confirmée, aucune fusion automatique, répétabilité et isolation d’équipe.
+- Gates : test ciblé `npx tsx --conditions=react-server --test tests/memory.server.ts` 1/1; `npm run typecheck` exit 0; `npm test` exit 0 (node 563/567 pass, 4 skip; Vitest 299/300, 1 skip; connecteur 41/41, zéro échec); `npm run build` exit 0; `git diff --check` propre avant édition de ce journal.
+- Pas de changement de schéma ni d’appel réseau réel. Retour arrière : revert du commit de ce lot; les données métier ne sont pas modifiées par l’algorithme.
+- **L6 reste partiel** : le service n’est pas encore déclenché par Temporal ni exposé à une revue dédiée; graphe, budget tokens explicite, propositions IA et tests de routes/actions restent à faire. L7–L11 demeurent ouverts.

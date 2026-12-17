@@ -5,7 +5,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@/lib/db/schema';
-import { confirmMemory, rejectMemory, resolveMemoryConflict, searchMemory, writeMemory } from '@/lib/memory/service';
+import { confirmMemory, consolidateMemory, rejectMemory, resolveMemoryConflict, searchMemory, writeMemory } from '@/lib/memory/service';
 
 test('mémoire native : provenance, versions, conflits prudents et isolation tenant', async (t) => {
   const client = new PGlite();
@@ -47,4 +47,19 @@ test('mémoire native : provenance, versions, conflits prudents et isolation ten
   assert.equal((await database.select().from(schema.memoryEntryVersions).where(eq(schema.memoryEntryVersions.entryId, original.entry.id))).length, 3, 'conflit et validation historisés');
   await assert.rejects(writeMemory({ teamId: b.id, kind: 'semantic', title: 'Reprise croisée', content: 'x', sourceId: original.entry.sourceId }, database), /Provenance inconnue/);
   await assert.rejects(writeMemory({ teamId: a.id, kind: 'episodic', title: 'Lien croisé', content: 'x', subjectType: 'lead', subjectId: foreignLead.id }, database), /Dossier introuvable/);
+
+  const duplicateInput = { teamId: a.id, kind: 'procedural' as const, title: 'Préparation du contrat', content: 'Relire le contrat avant de l’envoyer.', conceptKey: 'workflow.contrat', status: 'confirmed' as const, validatedByUserId: 99 };
+  const duplicateA = await writeMemory(duplicateInput, database);
+  const duplicateB = await writeMemory({ ...duplicateInput, title: 'Contrôle avant envoi', content: 'RELIRE le contrat avant de l’envoyer !', status: 'proposed', validatedByUserId: undefined }, database);
+  const run = await consolidateMemory(a.id, 'manual', database);
+  assert.equal(run?.status, 'completed');
+  assert.equal(run?.proposed, 1, 'un seul groupe exact est proposé');
+  assert.equal(run?.merged, 0, 'aucune fusion automatique');
+  const report = run?.report as { proposals: Array<{ entryIds: number[]; preferredEntryId: number; requiresHumanReview: boolean }> };
+  assert.deepEqual(report.proposals[0]?.entryIds.sort((x, y) => x - y), [duplicateA.entry.id, duplicateB.entry.id].sort((x, y) => x - y));
+  assert.equal(report.proposals[0]?.preferredEntryId, duplicateA.entry.id, 'la confirmation humaine prévaut sur le titre récent');
+  assert.equal(report.proposals[0]?.requiresHumanReview, true);
+  assert.equal((await database.select().from(schema.memoryEntries).where(eq(schema.memoryEntries.id, duplicateB.entry.id)))[0]?.status, 'proposed', 'les doublons restent inchangés jusqu’à décision humaine');
+  assert.equal((await consolidateMemory(b.id, 'manual', database))?.proposed, 0, 'aucun groupe n’est partagé entre équipes');
+  assert.equal((await consolidateMemory(a.id, 'manual', database))?.proposed, 1, 'la détection est répétable sans mutation métier');
 });
