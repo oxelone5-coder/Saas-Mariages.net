@@ -104,3 +104,8 @@
 2. Reprendre l’audit multi-tenant des autres services, Server Actions, routes API, exports, mémoire et notifications : le correctif présent ne prétend pas couvrir tout le dépôt.
 3. Continuer les lots manquants vérifiés dans le code : L5 ingestion durable / intégration outbox, L6 mémoire réellement implémentée (tables précréées seules ≠ fonction), L7 contexte IA explicable, L8 CRM analytique et poste, L9 uniquement si valeur, L10/L11 recette/documentation/intégration. Vérifier code et tests avant d’affirmer qu’un lot est terminé.
 4. Ne pas déployer en production, envoyer de vrais e-mails, payer ni modifier des données de production.
+
+
+### Handoff après l’exécution
+- Le lot de code/documentation a été committé localement sous `3c497ac` (branche `aumatly/2026-12-17-tenant-security`). `main` et les branches distantes n’ont pas été modifiées.
+- Push tenté sur `origin` (le dépôt fourni) et refusé : `fatal: could not read Username for 'https://github.com': terminal prompts disabled`. Aucune authentification GitHub/connector disponible dans cette session; ne pas contourner. Pour publier/intégrer, reconnecter le connecteur GitHub puis pousser la branche, ouvrir/mettre à jour une PR et intégrer seulement selon les protections autorisées.

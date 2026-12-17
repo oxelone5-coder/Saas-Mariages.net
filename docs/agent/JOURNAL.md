@@ -51,3 +51,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Audit sécurité restant : `npm audit --omit=dev` rc=1, 4 modérées (toolchain drizzle-kit/@esbuild-kit); audit complet ajoute 1 élevée `tar` dans la chaîne de build, écarté du runtime en classant Tailwind/PostCSS comme dépendances de développement. Pas de mise à jour majeure forcée faute de compatibilité démontrée Node 20.
 - [ ] Diff limité au lot; [x] tests/typecheck/build ciblés verts; [x] aucun test affaibli/skip ajouté; [x] scénario inter-équipe ajouté; [x] aucun e-mail réel/paiement/secret; [x] retour arrière décrit (revert du commit, migration inchangée); [x] STATE mis à jour.
 - À faire avant commit : relire le diff final avec les documents, vérifier `git diff --check`, commit cohérent; aucun push n’a encore été tenté.
+
+
+### J-03 — Handoff Git
+- Commit local : `3c497ac` sur `aumatly/2026-12-17-tenant-security`; aucun commit sur `main`.
+- Push de la branche essayé vers `origin` puis refusé avant toute écriture distante : `fatal: could not read Username for 'https://github.com': terminal prompts disabled`. Le connecteur GitHub n’est pas disponible/authentifié dans cette session. L’intégration distante attend le rétablissement d’accès; aucun contournement de protection ou de contrôle.
