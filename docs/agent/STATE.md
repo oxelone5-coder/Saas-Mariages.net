@@ -96,3 +96,8 @@
 - Page `/dashboard/memoire` et navigation poussées dans le prochain commit.
 - Consultation et confirmation des connaissances disponibles ; l’historique reste conservé par le service mémoire.
 - Prochaine étape : consolidation déterministe, agents mémoire et orchestration Temporal/schedules.
+
+## État après consolidation déterministe
+- `consolidateMemory` est implémentée et couverte par PGlite.
+- Doublons stricts fusionnés ; contradictions conservées ouvertes ; exécution tracée par équipe.
+- Prochaine étape : endpoint protégé de déclenchement et branchement Temporal/schedule.

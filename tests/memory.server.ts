@@ -5,7 +5,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
 import * as schema from '@/lib/db/schema';
-import { correctMemory, searchMemory, writeMemory } from '@/lib/memory/service';
+import { consolidateMemory, correctMemory, searchMemory, writeMemory } from '@/lib/memory/service';
 
 async function base() {
   const client = new PGlite();
@@ -37,6 +37,12 @@ test('mémoire : provenance, versions, conflits et isolation par équipe', async
   assert.equal(first.teamId, teamA.id);
   assert.equal(first.revision, 1);
   assert.ok(first.sourceId);
+  const duplicate = await writeMemory(input(teamA.id, 'a-duplicate', 'Forfait mariage à 1500 euros'), database);
+  const run = await consolidateMemory(teamA.id, database);
+  assert.equal(run.status, 'completed');
+  assert.equal(run.merged, 1);
+  assert.equal((await searchMemory({ teamId: teamA.id, query: '1500' }, database)).length, 1);
+  assert.ok(duplicate.id !== first.id);
 
   const hidden = await writeMemory(input(teamB.id, 'b', 'Forfait mariage à 900 euros'), database);
   assert.equal((await searchMemory({ teamId: teamA.id, query: 'Forfait' }, database)).length, 1);

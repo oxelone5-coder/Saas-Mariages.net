@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, isNull, ne, or } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import {
   memoryConflicts,
+  memoryConsolidationRuns,
   memoryEntries,
   memoryEntryVersions,
   memoryRetrievalEvents,
@@ -272,4 +273,41 @@ export async function detectMemoryConflicts(teamId: number, conceptKey: string, 
     if (conflict) conflicts.push(conflict);
   }
   return conflicts;
+}
+
+/**
+ * Consolidation déterministe : fusionne uniquement les doublons strictement identiques.
+ * Deux valeurs différentes restent séparées et sont comptées comme conflits ; aucune décision IA
+ * n'est prise et aucune donnée d'une autre équipe n'est lue.
+ */
+export async function consolidateMemory(teamId: number, store: Db) {
+  const [run] = await store.insert(memoryConsolidationRuns).values({ teamId, trigger: 'manual', status: 'running' }).returning();
+  if (!run) throw new Error('Consolidation mémoire non créée');
+  try {
+    const entries = await store.select().from(memoryEntries).where(and(eq(memoryEntries.teamId, teamId), isNull(memoryEntries.deletedAt)));
+    const groups = new Map<string, MemoryEntry[]>();
+    for (const entry of entries) {
+      if (!entry.conceptKey) continue;
+      const key = `${entry.conceptKey}\u0000${entry.content}`;
+      groups.set(key, [...(groups.get(key) ?? []), entry]);
+    }
+    let merged = 0;
+    const mergedIds: number[] = [];
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      const [keeper, ...duplicates] = [...group].sort((a, b) => b.confidence - a.confidence || a.id - b.id);
+      for (const duplicate of duplicates) {
+        await store.update(memoryEntries).set({ deletedAt: new Date(), supersededBy: keeper!.id, updatedAt: new Date() }).where(and(eq(memoryEntries.id, duplicate.id), eq(memoryEntries.teamId, teamId)));
+        merged += 1;
+        mergedIds.push(duplicate.id);
+      }
+    }
+    const openConflicts = await store.select({ id: memoryConflicts.id }).from(memoryConflicts).where(and(eq(memoryConflicts.teamId, teamId), eq(memoryConflicts.status, 'open')));
+    const report = { mergedIds, entryCount: entries.length, policy: 'strict-identical-content-only' };
+    const [completed] = await store.update(memoryConsolidationRuns).set({ status: 'completed', merged, conflicts: openConflicts.length, finishedAt: new Date(), report }).where(and(eq(memoryConsolidationRuns.id, run.id), eq(memoryConsolidationRuns.teamId, teamId))).returning();
+    return completed ?? run;
+  } catch (error) {
+    await store.update(memoryConsolidationRuns).set({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 1000) : 'Erreur inconnue', finishedAt: new Date() }).where(and(eq(memoryConsolidationRuns.id, run.id), eq(memoryConsolidationRuns.teamId, teamId)));
+    throw error;
+  }
 }

@@ -79,3 +79,10 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Correction post-gate UI : Mémoire rattachée aux réglages pour préserver les huit entrées principales ; textes conformes aux règles éditoriales.
 - Tests navigation/textes : 10/10 PASS.
 - `npm run gates` relancé : PASS.
+
+## Lot consolidation mémoire déterministe
+- Ajout de `consolidateMemory(teamId, database)`.
+- Fusion uniquement des contenus strictement identiques, avec `supersededBy` et `deletedAt` sur le doublon.
+- Les contenus différents ne sont jamais fusionnés ; les conflits ouverts sont comptés dans le run.
+- Chaque exécution écrit `memory_consolidation_runs` avec statut, compteurs et rapport sans données personnelles.
+- Typecheck et test PGlite mémoire : PASS.
