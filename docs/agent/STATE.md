@@ -155,3 +155,7 @@
 - Le studio permet désormais de modifier et de valider les graphes persistés, puis de changer leur état avec contrôle propriétaire.
 - Le dry-run ne déclenche aucun e-mail, appel IA, notification ou workflow ; il vérifie uniquement le graphe fourni.
 - Prochaine étape : gate complète puis réintégration de ce lot dans main et poursuite de l’audit L10-L11.
+
+## Gates L10 explicites
+- G6 et G8 sont maintenant des étapes nommées du rapport `npm run gates`, en plus de G3, G5 et G7.
+- Les tests restent team-scoped et sans fournisseur externe ; la recette manuelle demeure une étape distincte de L11.

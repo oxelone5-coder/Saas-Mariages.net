@@ -145,3 +145,7 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Actions protégées par propriétaire et équipe : enregistrer, activer, mettre en pause ou remettre en brouillon.
 - Dry-run local déterministe : valide la structure sans exécuter d’action externe.
 - Typecheck et 10 tests navigation/textes : PASS.
+
+## Lot explicitation G6/G8
+- La gate officielle distingue maintenant G6 idempotence des envois e-mail et G8 désactivation/réactivation des feature flags.
+- Les deux contrôles réutilisent les tests serveur PGlite sans réseau ni secret réel.
