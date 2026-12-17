@@ -113,3 +113,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ## Lot gates G3/G5/G7
 - `scripts/gates.mjs` exécute désormais explicitement le test d’isolation mémoire (G3), le test de fiabilité outbox (G5) et les tests Temporal (G7).
 - Le rapport `.data/gates.json` conserve le statut de chaque gate ; les tests Temporal restent compatibles avec l’absence de serveur en marquant les cas indisponibles comme ignorés.
+
+## Lot console opérationnelle
+- Ajout de `/dashboard/systeme`, team-scoped, avec état réel de la file outbox, des envois d’e-mails, des agents, des consolidations mémoire, des escalades et des drapeaux locaux.
+- Aucun corps d’e-mail ni contenu personnel n’est affiché ; les événements sont limités et les statuts incertains restent explicitement visibles.
+- Navigation et conventions UI validées : typecheck et 10 tests navigation/textes PASS.

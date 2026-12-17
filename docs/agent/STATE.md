@@ -125,3 +125,8 @@
 ## Gates renforcées
 - G3 isolation mémoire, G5 fiabilité outbox et G7 tests Temporal sont maintenant des étapes officielles de `npm run gates`.
 - G6/G8 nécessitent encore une recette d’intégration contrôlée et une vérification opérationnelle finale.
+
+## État après console opérationnelle
+- `/dashboard/systeme` fournit une vue de contrôle réelle et team-scoped des sous-systèmes Aumatly.
+- Les actions de réconciliation d’un e-mail incertain et de reprise outbox restent à brancher avec confirmation et journalisation.
+- Prochaine étape : gate complète puis actions opératoires et recette E2E.
