@@ -83,7 +83,7 @@
 ### Base et sauvegarde de cette session
 - Dépôt cloné depuis `oxelone5-coder/Saas-Mariages.net`; commit initial réellement observé : `5b4c4562aaeb22100a4a6e1f9c44e6c7d0a1b371` (main).
 - Sauvegarde vérifiée hors dépôt : `/home/ubuntu/aumatly-backup/START_COMMIT.txt`, `/home/ubuntu/aumatly-backup/aumatly-pre-transform.bundle` (`git bundle verify` OK), `/home/ubuntu/aumatly-backup/aumatly-workdir.tgz` (sans `.env*`, `node_modules`, `.next`). Le tag distant préexistant `backup/pre-transform` pointait ailleurs; il n’a pas été écrasé. Tag local distinct : `backup/pre-transform-5b4c4562aaeb`.
-- Branche de travail active : `aumatly/2026-12-17-tenant-security`, issue du main observé `5b4c456`. Elle est poussée sur le fork; PR #1 vers `main` ouverte. Dernier SHA vérifié par `git ls-remote` : `95aa5b59a7c6652892df3acb1e628d9bc4aeb7cc`.
+- Branche de travail active : `aumatly/2026-12-17-tenant-security`, issue du main observé `5b4c456`. Elle est poussée sur le fork; PR #1 vers `main` ouverte. État distant vérifié avec `git ls-remote` et l’API GitHub à chaque publication.
 
 ### État vérifié et corrections réalisées
 - `main` inclut déjà L3–L4 (outbox, machine d’état d’envoi e-mail, relances Temporal). La branche de travail a depuis ajouté le service mémoire tenant-scoped, le contexte de brouillon feature-flagged, l’API de propositions/conflits et `/dashboard/memoire`; ces changements ne sont pas encore intégrés à `main`.
