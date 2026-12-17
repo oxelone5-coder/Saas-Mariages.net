@@ -67,5 +67,5 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Gates : `npm test` exit 0; `npm run typecheck` exit 0; `npm run test:temporal` 6/6; `npm run build` exit 0; test ciblé mémoire et test combiné mémoire/demandes exit 0; `git diff --check` propre avant la mise à jour documentaire.
 - Interface `/dashboard/memoire` ajoutée à la navigation : affichage des connaissances, propositions et conflits; actions serveur d’arbitrage tenant-scoped. API PATCH confirme/rejette une proposition; POST accepte `supersedesId` pour une correction versionnée hors conflit.
 - **Portée incomplète** : consolidation, UI graphe, tests dédiés des routes/actions, propositions IA et budget tokens restent à implémenter; les lots L7–L11 restent ouverts.
-- GitHub : accès d’écriture désormais actif; PR #1 ouverte vers `main` sur `oxelone5-coder/Saas-Mariages.net`. La tranche mémoire suivante est en cours de publication sur cette branche.
+- GitHub : accès d’écriture actif; PR #1 ouverte vers `main` sur `oxelone5-coder/Saas-Mariages.net`. Commit `67101d8` (interface/actions mémoire) poussé sur `aumatly/2026-12-17-tenant-security`; arbre de travail propre après publication.
 - Checklist 20.4 : tests verts et scénario adversarial ajoutés; aucun changement de schéma; pas de données de production, e-mail réel, paiement ou déploiement.
