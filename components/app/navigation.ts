@@ -24,7 +24,7 @@ export type NavItem = {
 export const NAVIGATION: NavItem[] = [
   {
     href: '/dashboard', label: 'Accueil', icon: LayoutDashboard, counter: 'todo',
-    tabs: [{ href: '/dashboard', label: 'Vue d’ensemble' }, { href: '/dashboard/rapports', label: 'Rapports' }],
+    tabs: [{ href: '/dashboard', label: 'Vue d’ensemble' }, { href: '/dashboard/rapports', label: 'Rapports' }, { href: '/dashboard/memoire', label: 'Mémoire' }],
     also: ['/dashboard/notifications', '/dashboard/recherche'],
   },
   {

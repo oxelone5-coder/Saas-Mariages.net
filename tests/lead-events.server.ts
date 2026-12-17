@@ -6,7 +6,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { and, asc, eq } from 'drizzle-orm';
 import * as schema from '@/lib/db/schema';
 import {
-  createLead, getLeadForTeam, getLeadMessages, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus,
+  createAiDraft, createLead, getLeadForTeam, getLeadMessages, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus,
 } from '@/lib/leads/service';
 import { clearFlagCache } from '@/lib/flags';
 import { partsInZone } from '@/lib/followup-time';
@@ -136,5 +136,25 @@ test('demandes : événements durables, envois idempotents, statut et motif de p
     const won = (await getLeadForTeam(teamRow.id, lead!.id))!;
     assert.equal(won.signedAmount, 28000);
     assert.equal(won.lossReason, null, 'un motif de perte ne survit pas à une signature');
+  });
+
+  await t.test('isolation : un dossier d’une autre équipe est rejeté avant tout effet IA, écriture ou e-mail', async () => {
+    const teamArow = await team(teamA!.id);
+    const teamBrow = await team(teamB!.id);
+    const [foreignLead] = await database.insert(schema.leads).values({
+      teamId: teamBrow.id, coupleName: 'Dossier privé B', source: 'manuel', email: 'prive-b@example.fr', status: 'nouveau',
+      message: 'Informations réservées à B',
+    }).returning();
+    const beforeSent = sent;
+    const beforeAEvents = (await events(teamArow.id)).length;
+    await assert.rejects(createAiDraft(teamArow, foreignLead!, 'reponse'), /Demande introuvable dans cet espace/);
+    await assert.rejects(recordSentMessage(teamArow, foreignLead!, { subject: null, body: 'fuite', isFollowUp: false, aiGenerated: false }, null), /Demande introuvable dans cet espace/);
+    await assert.rejects(recordReceivedMessage(teamArow, foreignLead!, 'message usurpé'), /Demande introuvable dans cet espace/);
+    await assert.rejects(sendLeadEmail(teamArow, foreignLead!, { subject: 'test', body: 'fuite', isFollowUp: false, aiGenerated: false }, null), /Demande introuvable dans cet espace/);
+    await assert.rejects(updateLeadStatus(teamArow, foreignLead!, 'gagne', 99999, owner!.id), /Demande introuvable dans cet espace/);
+    assert.equal(sent, beforeSent, 'aucun appel au fournisseur');
+    assert.equal((await getLeadMessages(teamBrow.id, foreignLead!.id)).length, 0, 'aucun message injecté dans l’autre équipe');
+    assert.equal((await getLeadForTeam(teamBrow.id, foreignLead!.id))!.status, 'nouveau', 'statut inchangé');
+    assert.equal((await events(teamArow.id)).length, beforeAEvents, 'aucun événement publié dans l’équipe appelante');
   });
 });

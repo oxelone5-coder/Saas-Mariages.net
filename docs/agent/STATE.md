@@ -76,3 +76,53 @@
 ## 9. Journal des gates après fondations (16/12 ~17:50)
 - node tests + vitest 157/157 + tsc : verts avant email-send (log ~/gates/*).
 - Prochain : lib/email-send.ts (machine à états), intégration lib/email.ts, outbox dans lib/leads/service.ts.
+
+
+## Session Manus — 17/12/2026 (reprise concrète depuis le main distant)
+
+### Base et sauvegarde de cette session
+- Dépôt cloné depuis `oxelone5-coder/Saas-Mariages.net`; commit initial réellement observé : `5b4c4562aaeb22100a4a6e1f9c44e6c7d0a1b371` (main).
+- Sauvegarde vérifiée hors dépôt : `/home/ubuntu/aumatly-backup/START_COMMIT.txt`, `/home/ubuntu/aumatly-backup/aumatly-pre-transform.bundle` (`git bundle verify` OK), `/home/ubuntu/aumatly-backup/aumatly-workdir.tgz` (sans `.env*`, `node_modules`, `.next`). Le tag distant préexistant `backup/pre-transform` pointait ailleurs; il n’a pas été écrasé. Tag local distinct : `backup/pre-transform-5b4c4562aaeb`.
+- Branche de travail active : `aumatly/2026-12-17-tenant-security`, issue du main observé `5b4c456`. Elle est poussée sur le fork; PR #1 vers `main` ouverte. État distant vérifié avec `git ls-remote` et l’API GitHub à chaque publication.
+
+### État vérifié et corrections réalisées
+- `main` inclut déjà L3–L4 (outbox, machine d’état d’envoi e-mail, relances Temporal). La branche de travail a depuis ajouté le service mémoire tenant-scoped, le contexte de brouillon feature-flagged, l’API de propositions/conflits et `/dashboard/memoire`; ces changements ne sont pas encore intégrés à `main`.
+- P0 multi-tenant : dans `lib/leads/service.ts`, ajout d’une vérification serveur `teamId + leadId` avant génération IA, écriture d’un message envoyé/reçu, changement de statut et envoi d’e-mail; verrou du dossier durant les mutations transactionnelles; filtres de tenant ajoutés aux suppressions de brouillons et mises à jour. `tests/lead-events.server.ts` couvre l’usurpation d’un dossier B par l’équipe A et vérifie l’absence d’appel fournisseur, de messages, d’événement ou de changement d’état. Test ciblé : 8/8 réussis.
+- Dépendances : `npm audit fix` a appliqué des mises à jour compatibles dans le lockfile, notamment Next 15.5.31 (sans bascule majeure). Ajout d’un override `postcss: $postcss` pour que Next utilise la version PostCSS corrigée déjà verrouillée à la racine. `drizzle-kit`, `@tailwindcss/postcss`, `autoprefixer`, `postcss` et `tailwindcss` sont classés dans `devDependencies` (outils de génération/build, non utilisés par le code runtime). L’override `tar@8` a été retiré : il exige Node >=22 alors que README.md annonce Node 20+, et aurait donc rompu la compatibilité annoncée.
+- Risque restant mesuré : `npm audit --omit=dev` signale encore 4 vulnérabilités modérées liées à la chaîne `drizzle-kit` / `@esbuild-kit` (peer optionnel de Better Auth, présent comme outil de migration). L’audit complet indique en outre une vulnérabilité élevée `tar` dans la chaîne de build Tailwind; elle est hors dépendances runtime depuis le reclassement des outils CSS. Aucun `--force` ni upgrade majeur appliqué.
+
+### Gates exécutées sur un `npm ci` propre
+- `npm ci` : exit 0 (595 paquets ajoutés; npm signale encore les vulnérabilités indiquées ci-dessus).
+- `npm test` : exit 0; 907 tests dénombrés, 902 réussis, 0 échoué, 5 ignorés.
+- `npm run typecheck` : exit 0.
+- `npm run test:temporal` : exit 0, 6/6.
+- `npm run build` : exit 0.
+- `git diff --check` : propre avant mise à jour documentaire (à relancer avant commit).
+
+### Prochaines actions obligatoires, sans clôturer L0–L11
+1. Continuer L6 : implémenter consolidation déterministe/proposée, budget explicite du contexte, exploration graphe et tests ciblés des routes/actions; publier chaque tranche vérifiée sur la branche/PR.
+2. Reprendre l’audit multi-tenant des autres services, Server Actions, routes API, exports et notifications : le correctif existant ne prétend pas couvrir tout le dépôt.
+3. Avancer L7–L9 en vérifiant l’existant : ingestion durable, contexte IA explicable, CRM analytique et poste de travail; conserver une liste factuelle des lacunes restantes.
+4. Exécuter L10/L11 : gates panne/sécurité/performance, recette E2E, consolidation autorisée vers `main`, documentation et liste de tout blocage manuel.
+5. Ne pas déployer en production, envoyer de vrais e-mails, payer ni modifier des données de production.
+
+
+### Handoff après l’exécution
+- Commits publiés sur le fork : `3c497ac`, `3357cc9`, `831bd6e`, `67101d8`, `c52b5cc` (branche `aumatly/2026-12-17-tenant-security`). PR #1 reste ouverte; `main` n’a pas été modifiée ni fusionnée.
+- Le connecteur GitHub est authentifié comme `oxelone5-coder`; pushes autorisés et réussis sur le fork. Aucune protection n’a été contournée. Ne pas pousser sur l’upstream `fogongaming-eng`.
+
+
+## Session Manus — lot mémoire L6 (17/12/2026, tranche implémentée)
+- Ajout de `lib/memory/types.ts`, `service.ts` et `context.ts` contre les colonnes réellement présentes dans `schema.ts` et la migration 0038. L’ancien `origin/transform:lib/memory/*` n’a pas été fusionné : il visait des colonnes absentes (`sourceType`, `supersededById`, relations `fromId/toId`, statut `active`).
+- `writeMemory` écrit provenance, entrée et version dans une transaction; vérifie l’appartenance de la source et de tout dossier lead associé; déduplique les sources par référence tenant; détecte des contradictions de concept, journalise leurs révisions et crée des arêtes `contradicts`. La contradiction ne choisit jamais un gagnant automatiquement.
+- `searchMemory` est tenant-scoped, filtre entrées supprimées/supersédées/invalides, ne retourne par défaut que les mémoires `confirmed`, avec recherche français PostgreSQL `tsvector` et ILIKE.
+- Confirmation/rejet historisés; la confirmation simple d’une entrée conflictuelle est refusée. `resolveMemoryConflict` est transactionnel : justification obligatoire, membre du conflit vérifié dans l’équipe, gagnant confirmé, perdant déprécié, versions et conflit mis à jour ensemble.
+- API portail ajoutée : `/api/aumatly/v1/memoire` (GET/POST) et `/api/aumatly/v1/memoire/conflits` (GET/PATCH sous `/[id]`). Authentification d’équipe, contrôle d’origine pour mutations, validation Zod, flag `memory.enabled`; le POST ne peut pas injecter un statut `confirmed` ni des payloads arbitraires de provenance.
+- `createAiDraft` utilise le contexte uniquement si `memory.retrieval_in_draft` est actif. Seules les entrées confirmées/courantes à confiance suffisante sont proposées; le prompt les balise comme données, pas consignes. L’événement de récupération ne stocke pas le texte des messages.
+- `tests/memory.server.ts` ajouté au script `npm test`; test PGlite couvre provenance/versionnage, conflits sans arbitrage implicite, résolution humaine, recherche, liens lead inter-tenant et source cross-tenant.
+- Vérifications observées pour l’interface mémoire : `npm test` exit 0, `npm run typecheck` exit 0, `npm run build` exit 0. Suite complète au lot consolidation : node 563/567 pass (4 skip, 0 fail), Vitest 299/300 (1 skip, 0 fail), connecteur 41/41; typecheck, build et test PGlite ciblé exit 0.
+- La page `/dashboard/memoire` est désormais exposée dans les onglets Accueil; elle affiche les propositions, connaissances confirmées et conflits, avec formulaires d’arbitrage server-action tenant-scoped. API PATCH ajoutée pour confirmer/rejeter une proposition; POST supporte `supersedesId` pour une correction historisée hors conflit.
+- `consolidateMemory` identifie les doublons exacts (concept + sujet + contenu normalisé) parmi les entrées courantes confirmées/proposées, produit un rapport `requiresHumanReview` et un run `memory_consolidation_runs`; aucune entrée n’est fusionnée, dépréciée ou supprimée. Test PGlite : répétabilité, absence de mutation automatique et isolation d’équipe.
+- La page Mémoire expose maintenant le lancement manuel sous `memory.enabled` + `memory.consolidation`, et affiche les cinq derniers rapports. Les suggestions sont consultables; aucune action de résolution/dédoublonnage n’est encore proposée.
+- **L6 reste partiel** : orchestration Temporal, actions de résolution des suggestions de consolidation, graphe, tests de routes/actions, budget tokens explicite et propositions IA restent à faire. L7/L8–L11 ne sont pas achevés.
+- Le connecteur GitHub a été activé après l’accord utilisateur; la branche `aumatly/2026-12-17-tenant-security` est publiée sur le fork, PR #1 ouverte vers `main`. Les prochains lots vérifiés sont poussés sur cette même branche/PR.
