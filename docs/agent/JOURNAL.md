@@ -118,3 +118,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Ajout de `/dashboard/systeme`, team-scoped, avec état réel de la file outbox, des envois d’e-mails, des agents, des consolidations mémoire, des escalades et des drapeaux locaux.
 - Aucun corps d’e-mail ni contenu personnel n’est affiché ; les événements sont limités et les statuts incertains restent explicitement visibles.
 - Navigation et conventions UI validées : typecheck et 10 tests navigation/textes PASS.
+
+## Lot actions opératoires
+- Ajout des actions serveur de réconciliation des e-mails incertains et de reprise des événements outbox en lettre morte.
+- Accès réservé au propriétaire de l’espace, contrôle d’identifiant team-scoped, confirmation avant action et revalidation de la console.
+- Une réconciliation marque explicitement envoyé ou non envoyé ; elle ne relance jamais automatiquement un e-mail incertain.

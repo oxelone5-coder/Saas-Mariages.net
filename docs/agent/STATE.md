@@ -130,3 +130,8 @@
 - `/dashboard/systeme` fournit une vue de contrôle réelle et team-scoped des sous-systèmes Aumatly.
 - Les actions de réconciliation d’un e-mail incertain et de reprise outbox restent à brancher avec confirmation et journalisation.
 - Prochaine étape : gate complète puis actions opératoires et recette E2E.
+
+## État après actions opératoires
+- La console Système permet maintenant de trancher un e-mail incertain et de rejouer un événement outbox mort.
+- Les actions sont réservées au propriétaire, protégées par équipe et journalisées dans les tables existantes.
+- Prochaine étape : gate complète, puis recette E2E et vérification finale des manques L7-L11.
