@@ -145,3 +145,8 @@
 - `/dashboard/analyse` couvre les indicateurs réels du funnel CRM, les délais, pertes et hypothèses explicables.
 - Les prévisions avancées et comparaisons temporelles restent volontairement non calculées tant qu’un volume de données et une définition stable ne les justifient pas.
 - Prochaine étape : gate complète, puis audit final des fonctionnalités L7-L11 restantes.
+
+## État après studio automatisations
+- Le studio visualise désormais les graphes persistés et team-scoped des automatisations.
+- L’édition graphique et le dry-run restent à compléter si des flux réels nécessitent ces opérations ; le studio ne masque pas l’absence de données.
+- Prochaine étape : gate complète puis intégration finale des lots validés dans main.

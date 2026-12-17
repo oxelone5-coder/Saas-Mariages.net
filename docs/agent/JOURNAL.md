@@ -133,3 +133,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Ajout de `/dashboard/analyse` avec funnel des statuts, délai médian de première réponse, montant moyen signé et motifs de perte.
 - Les indicateurs sont calculés à partir des demandes de l’espace courant ; les hypothèses et limites sont affichées dans l’interface.
 - Navigation, typecheck et 10 tests navigation/textes : PASS.
+
+## Lot studio automatisations
+- Ajout de `/dashboard/automatisations/studio` avec rendu SVG des graphes automation_flows réels de l’espace.
+- Les flux affichent nœuds, liaisons, modèle, version et état ; aucun flux fictif n’est ajouté.
+- Typecheck et 10 tests navigation/textes : PASS.
