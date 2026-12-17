@@ -40,3 +40,15 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ### Ajout J-02 : test instable `help-center-ui` corrigé (L10-anticipé)
 - Cause : la région « Réponse de l’assistant » existe dès l’attente (`asking`) ; le test lisait le texte final sans attendre. 1 échec sur ~3 sur `main` (préexistant, sans lien avec le lot).
 - Correction du test (pas du produit) : `findByText` au lieu de `getByText`. 10/10 exécutions vertes.
+
+--- PRE-FLIGHT APPEND ---
+- 17/12/2026 : clone complet, sauvegarde /home/ubuntu/aumatly-backup vérifiée (bundle complet), travail sur aumatly/transform-v3.
+
+## Lot L0-L2 — validation et commit
+- `npm run typecheck` : PASS.
+- `npm test` : PASS, 41 tests.
+- `npm run gates` : PASS après correction de G2 pour Drizzle Kit installé ; migration générée uniquement sous `.data/migrations-gate`.
+- `npm run build` : PASS dans la gate.
+- Relecture adverse : aucun `after()`/déclenchement direct Gmail restant sur les chemins modifiés ; le fallback legacy est post-commit et conditionné à l’outbox désactivée.
+- Retour arrière : revert du commit de ce lot ou restauration depuis `backup/pre-transform`.
+- Commit préparé : fondations ingestion durable, mémoire versionnée, gates CI et documentation initiale.

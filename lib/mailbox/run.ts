@@ -5,7 +5,6 @@ import { db } from '@/lib/db/drizzle';
 import { teams } from '@/lib/db/schema';
 import { googleCredentials } from '@/lib/google/oauth';
 import { ingestForTeam } from '@/lib/leads/ingest';
-import { handleNewLead } from '@/lib/leads/service';
 import { triageClassifier } from '@/lib/ai/triage-llm';
 import { gmailDestinations, syncMailbox, type SyncDeps, type SyncStats } from './sync';
 
@@ -19,7 +18,6 @@ export function liveSyncDeps(): SyncDeps {
         if (!team) return { leadId: null };
         const result = await ingestForTeam(team, message);
         if (result.status === 'created') {
-          await handleNewLead(result.team, result.lead);
           return { leadId: result.leadId };
         }
         return { leadId: result.status === 'attached' ? result.leadId : null };

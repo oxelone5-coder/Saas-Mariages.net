@@ -76,3 +76,4 @@
 ## 9. Journal des gates après fondations (16/12 ~17:50)
 - node tests + vitest 157/157 + tsc : verts avant email-send (log ~/gates/*).
 - Prochain : lib/email-send.ts (machine à états), intégration lib/email.ts, outbox dans lib/leads/service.ts.
+- Lot en cours : ingestion durable, service mémoire natif, gates G0-G8 et CI.

@@ -108,6 +108,9 @@ export async function createLead(team: Team, input: LeadInput, options: { source
   if (!lead) return null;
   await consumeUsage(team.id, 'leads', null);
   await logActivity(team.id, ActivityType.LEAD_RECEIVED, options.userId ?? null);
+  // En mode legacy explicitement choisi, le chemin historique reste le seul émetteur.
+  // Ce fallback est après le commit : une panne avant ce point laisse l'événement outbox intact.
+  if (!(await flagEnabled('outbox.dispatch', team.id))) await handleNewLead(team, lead);
   return lead;
 }
 

@@ -28,7 +28,8 @@
     "connexions": "tsx scripts/connexions.ts",
     "worker": "tsx --conditions=react-server temporal/worker.ts",
     "test:temporal": "tsx --test tests-temporal/*.test.ts",
-    "test:ui": "vitest run"
+    "test:ui": "vitest run",
+    "gates": "node scripts/gates.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",

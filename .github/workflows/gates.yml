@@ -1,0 +1,30 @@
+name: gates
+
+on:
+  push:
+    branches: [main, 'aumatly/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NODE_ENV: test
+      TEMPORAL_DISABLED: 'true'
+      FEATURE_OUTBOX_DISPATCH: 'false'
+      AUTH_SECRET: test-only-secret
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run db:generate -- --dry-run
