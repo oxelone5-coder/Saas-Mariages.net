@@ -150,3 +150,8 @@
 - Le studio visualise désormais les graphes persistés et team-scoped des automatisations.
 - L’édition graphique et le dry-run restent à compléter si des flux réels nécessitent ces opérations ; le studio ne masque pas l’absence de données.
 - Prochaine étape : gate complète puis intégration finale des lots validés dans main.
+
+## État après édition du studio
+- Le studio permet désormais de modifier et de valider les graphes persistés, puis de changer leur état avec contrôle propriétaire.
+- Le dry-run ne déclenche aucun e-mail, appel IA, notification ou workflow ; il vérifie uniquement le graphe fourni.
+- Prochaine étape : gate complète puis réintégration de ce lot dans main et poursuite de l’audit L10-L11.
