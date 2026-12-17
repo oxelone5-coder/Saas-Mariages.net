@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, desc, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, ne, or } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import {
   memoryConflicts,
@@ -146,13 +146,29 @@ export async function writeMemory(input: MemoryWriteInput, database: Db): Promis
     await writeVersion(tx as unknown as Db, entry, input);
 
     // Une nouvelle valeur d'un même concept ne remplace jamais silencieusement l'ancienne.
+    // Le conflit est enregistré dans la même transaction et reste limité à l'équipe.
     if (input.conceptKey) {
-      const previous = await tx.select({ id: memoryEntries.id }).from(memoryEntries).where(and(
-        eq(memoryEntries.teamId, input.teamId),
-        eq(memoryEntries.conceptKey, input.conceptKey),
-        eq(memoryEntries.id, entry.id),
-      )).limit(0);
-      void previous;
+      const previousEntries = await tx.select({ id: memoryEntries.id, content: memoryEntries.content, trust: memoryEntries.trust })
+        .from(memoryEntries)
+        .where(and(
+          eq(memoryEntries.teamId, input.teamId),
+          eq(memoryEntries.conceptKey, input.conceptKey),
+          ne(memoryEntries.id, entry.id),
+          isNull(memoryEntries.deletedAt),
+        ));
+      for (const previous of previousEntries) {
+        if (previous.content === entry.content) continue;
+        const [entryAId, entryBId] = previous.id < entry.id ? [previous.id, entry.id] : [entry.id, previous.id];
+        await tx.insert(memoryConflicts).values({
+          teamId: input.teamId,
+          conceptKey: input.conceptKey,
+          entryAId,
+          entryBId,
+          description: 'Deux valeurs différentes existent pour le même concept.',
+          severity: 'warning',
+          preferredEntryId: previous.trust === 'confirmed' ? previous.id : (entry.trust === 'confirmed' ? entry.id : null),
+        }).onConflictDoNothing();
+      }
     }
     return entry;
   });
