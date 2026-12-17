@@ -60,6 +60,7 @@ export const SETTINGS: NavItem = {
     { href: '/dashboard/activite', label: 'Journal' },
     { href: '/dashboard/memoire', label: 'Mémoire métier' },
     { href: '/dashboard/graphe', label: 'Graphe mémoire' },
+    { href: '/dashboard/poste', label: 'Poste CRM' },
     { href: '/dashboard/compte', label: 'Compte' },
   ],
   also: ['/dashboard/parametres/ia', '/dashboard/parametres/salutation', '/dashboard/parametres/automatisations', '/dashboard/aide'],

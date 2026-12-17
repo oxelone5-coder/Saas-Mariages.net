@@ -116,3 +116,8 @@
 - `/dashboard/graphe` est disponible pour consulter les relations mémoire réelles.
 - Les routes mémoire, la page mémoire et le graphe sont maintenant accessibles dans l’espace authentifié.
 - Prochaine étape : gate complète puis CRM multi-panneaux, console ops et recette des gates G3-G8.
+
+## État après poste CRM
+- `/dashboard/poste` fournit le premier poste multi-panneaux réel : demandes, échanges et mémoire.
+- Les interactions avancées et panneaux supplémentaires restent à compléter dans L7-L10.
+- Prochaine étape : gate complète, tests d’isolation/pannes et console opérationnelle.

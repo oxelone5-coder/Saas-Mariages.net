@@ -103,3 +103,9 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Ajout de `/dashboard/graphe` listant les relations réellement présentes, limitées à l’équipe par `requireTeam()`.
 - Ajout de l’onglet Graphe mémoire dans les réglages sans modifier les huit entrées principales.
 - Typecheck : PASS ; test mémoire serveur : PASS ; navigation/textes : 10/10 PASS.
+
+## Lot poste CRM
+- Ajout de `/dashboard/poste` avec trois panneaux team-scoped : demandes récentes, conversation et mémoire liée.
+- Les liens renvoient aux fiches réelles et aucune donnée fictive n’est injectée.
+- Ajout de l’onglet Poste CRM.
+- Typecheck et tests navigation/textes : PASS.
