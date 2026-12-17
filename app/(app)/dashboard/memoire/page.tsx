@@ -5,10 +5,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/app/page-header';
 import { db } from '@/lib/db/drizzle';
-import { memoryConflicts, memoryEntries } from '@/lib/db/schema';
+import { memoryConflicts, memoryConsolidationRuns, memoryEntries } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 import { flagEnabled } from '@/lib/flags';
-import { decideMemory, resolveMemory } from './actions';
+import { decideMemory, resolveMemory, startMemoryConsolidation } from './actions';
 
 export const metadata: Metadata = { title: 'Mémoire' };
 export const dynamic = 'force-dynamic';
@@ -22,12 +22,15 @@ export default async function MemoryPage() {
   const { team } = await requireTeam();
   const enabled = await flagEnabled('memory.enabled', team.id);
   if (!enabled) return <><PageHeader title="Mémoire" description="Connaissances vérifiées de votre espace." /><Card><CardContent className="py-8 text-sm text-muted-foreground">La mémoire est désactivée pour cet espace.</CardContent></Card></>;
+  const consolidationEnabled = await flagEnabled('memory.consolidation', team.id);
 
-  const [entries, conflicts] = await Promise.all([
+  const [entries, conflicts, runs] = await Promise.all([
     db.select().from(memoryEntries).where(and(eq(memoryEntries.teamId, team.id), isNull(memoryEntries.deletedAt)))
       .orderBy(desc(memoryEntries.updatedAt)).limit(100),
     db.select().from(memoryConflicts).where(and(eq(memoryConflicts.teamId, team.id), eq(memoryConflicts.status, 'open')))
       .orderBy(desc(memoryConflicts.createdAt)).limit(50),
+    db.select().from(memoryConsolidationRuns).where(eq(memoryConsolidationRuns.teamId, team.id))
+      .orderBy(desc(memoryConsolidationRuns.startedAt)).limit(5),
   ]);
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
   const conflictIds = [...new Set(conflicts.flatMap((conflict) => [conflict.entryAId, conflict.entryBId]))];
@@ -74,6 +77,19 @@ export default async function MemoryPage() {
         </Card>;
       })}
     </section>}
+
+    <section className="mb-8 space-y-4" aria-labelledby="memory-consolidation">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="memory-consolidation" className="text-lg font-semibold">Consolidation</h2><p className="text-sm text-muted-foreground">Détecte les doublons exacts; aucune connaissance ne sera fusionnée ou supprimée.</p></div>
+        <form action={startMemoryConsolidation}><Button type="submit" size="sm" disabled={!consolidationEnabled}>Analyser les doublons</Button></form>
+      </div>
+      {!consolidationEnabled && <p className="text-sm text-muted-foreground">La consolidation est désactivée pour cet espace.</p>}
+      {runs.map((run) => {
+        const report = run.report as { examinedCount?: number; proposals?: Array<{ conceptKey: string | null; title: string; entryIds: number[]; preferredEntryId: number; requiresHumanReview: boolean }> };
+        return <Card key={run.id}><CardHeader className="pb-2"><CardTitle className="text-sm">{run.status === 'completed' ? `${run.proposed} groupe(s) à examiner` : run.status === 'running' ? 'Analyse en cours' : 'Analyse échouée'}</CardTitle><CardDescription>{run.startedAt.toLocaleString('fr-FR')} — {report.examinedCount ?? 0} entrées examinées; aucune fusion automatique.</CardDescription></CardHeader>
+          {report.proposals?.length ? <CardContent className="space-y-2">{report.proposals.map((proposal, index) => <div key={`${run.id}-${index}`} className="rounded-md border p-3 text-sm"><p className="font-medium">{proposal.title}</p><p className="text-xs text-muted-foreground">{proposal.conceptKey ?? 'Sans concept'} — entrées {proposal.entryIds.join(', ')} — priorité de revue #{proposal.preferredEntryId}</p><p className="mt-1 text-xs">À vérifier par un membre de l’équipe; les entrées restent inchangées.</p></div>)}</CardContent> : null}
+        </Card>;
+      })}
+    </section>
 
     {proposed.length > 0 && <section className="mb-8 space-y-4" aria-labelledby="memory-proposals">
       <h2 id="memory-proposals" className="text-lg font-semibold">Propositions à vérifier</h2>

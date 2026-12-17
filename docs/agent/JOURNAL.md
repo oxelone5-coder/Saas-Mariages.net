@@ -76,4 +76,10 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Tests ajoutés dans `tests/memory.server.ts` : rapport et groupe attendus, préférence à la connaissance confirmée, aucune fusion automatique, répétabilité et isolation d’équipe.
 - Gates : test ciblé `npx tsx --conditions=react-server --test tests/memory.server.ts` 1/1; `npm run typecheck` exit 0; `npm test` exit 0 (node 563/567 pass, 4 skip; Vitest 299/300, 1 skip; connecteur 41/41, zéro échec); `npm run build` exit 0; `git diff --check` propre avant édition de ce journal.
 - Pas de changement de schéma ni d’appel réseau réel. Retour arrière : revert du commit de ce lot; les données métier ne sont pas modifiées par l’algorithme.
-- **L6 reste partiel** : le service n’est pas encore déclenché par Temporal ni exposé à une revue dédiée; graphe, budget tokens explicite, propositions IA et tests de routes/actions restent à faire. L7–L11 demeurent ouverts.
+- **L6 reste partiel** : le service n’est pas encore déclenché par Temporal; le rapport est visible mais les propositions de doublon ne disposent pas encore d’action de résolution. Graphe, budget tokens explicite, propositions IA et tests de routes/actions restent à faire. L7–L11 demeurent ouverts.
+
+## J-06 — Revue manuelle des rapports de consolidation (17/12/2026)
+- La page `/dashboard/memoire` affiche les cinq derniers runs tenant-scoped et les groupes proposés; elle ne montre aucun contenu provenant d’une autre équipe et n’applique aucun changement métier.
+- `startMemoryConsolidation` revalide l’équipe via `requireTeam`, exige `memory.enabled` et `memory.consolidation`, lance le service en mode `manual`, puis invalide le cache de page avec `revalidatePath`.
+- Gates : test mémoire ciblé 1/1; `npm run typecheck` exit 0; `npm test` exit 0 (node 563/567 pass, 4 skip; Vitest 299/300, 1 skip; connecteur 41/41); `npm run build` exit 0; `git diff --check` propre avant ce journal.
+- Limites assumées : le rapport expose titres/identifiants et priorité de revue, sans bouton de fusion/rejet; pas encore d’orchestration Temporal ni de test d’action serveur isolé. Retour arrière : revert du commit UI; les rapports persistés ne modifient aucune entrée mémoire.
