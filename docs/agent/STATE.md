@@ -159,3 +159,8 @@
 ## Gates L10 explicites
 - G6 et G8 sont maintenant des étapes nommées du rapport `npm run gates`, en plus de G3, G5 et G7.
 - Les tests restent team-scoped et sans fournisseur externe ; la recette manuelle demeure une étape distincte de L11.
+
+## Runbooks L11
+- Les éléments manuels et non vérifiables localement sont maintenant documentés dans deux fichiers dédiés.
+- Aucun service externe ni déploiement n’a été déclenché ; les preuves locales restent les gates, tests et recette Playwright.
+- Prochaine étape : gate finale et audit de branche avant la clôture réelle de L11.

@@ -149,3 +149,7 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ## Lot explicitation G6/G8
 - La gate officielle distingue maintenant G6 idempotence des envois e-mail et G8 désactivation/réactivation des feature flags.
 - Les deux contrôles réutilisent les tests serveur PGlite sans réseau ni secret réel.
+
+## Lot runbooks L11
+- Ajout de `RESTE_A_FAIRE_MANUEL.md` et `NON_VERIFIE.md` avec séparation entre preuves locales et vérifications externes.
+- Les limites production, secrets, fournisseurs, Temporal distant, Stripe, Google et charge sont explicitement documentées.
