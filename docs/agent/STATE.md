@@ -101,3 +101,8 @@
 - `consolidateMemory` est implémentée et couverte par PGlite.
 - Doublons stricts fusionnés ; contradictions conservées ouvertes ; exécution tracée par équipe.
 - Prochaine étape : endpoint protégé de déclenchement et branchement Temporal/schedule.
+
+## État après branchement Temporal
+- Consolidation quotidienne branchée sur `maintenanceWorkflow` via `runDailyMaintenance`.
+- Endpoint manuel `POST /api/memory/consolidate` disponible et team-scoped.
+- Prochaine étape : gate complète, puis console opérationnelle et tests panne/isolation G3-G8.

@@ -86,3 +86,9 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Les contenus différents ne sont jamais fusionnés ; les conflits ouverts sont comptés dans le run.
 - Chaque exécution écrit `memory_consolidation_runs` avec statut, compteurs et rapport sans données personnelles.
 - Typecheck et test PGlite mémoire : PASS.
+
+## Lot consolidation planifiée
+- Le maintenance quotidien Temporal existant consolide désormais chaque équipe quand `memory.consolidation` est actif.
+- Ajout de `POST /api/memory/consolidate`, authentifié par session et toujours limité à l’équipe courante.
+- Aucun accès DB dans le workflow Temporal : la consolidation reste une activité applicative appelée par le workflow de maintenance.
+- Typecheck : PASS ; mémoire : PASS ; test Temporal ignoré uniquement faute de `TEMPORAL_TEST_ADDRESS`.
