@@ -109,3 +109,7 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Les liens renvoient aux fiches réelles et aucune donnée fictive n’est injectée.
 - Ajout de l’onglet Poste CRM.
 - Typecheck et tests navigation/textes : PASS.
+
+## Lot gates G3/G5/G7
+- `scripts/gates.mjs` exécute désormais explicitement le test d’isolation mémoire (G3), le test de fiabilité outbox (G5) et les tests Temporal (G7).
+- Le rapport `.data/gates.json` conserve le statut de chaque gate ; les tests Temporal restent compatibles avec l’absence de serveur en marquant les cas indisponibles comme ignorés.

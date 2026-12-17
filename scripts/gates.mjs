@@ -9,7 +9,10 @@ const gates = [
   ['G1-tests', 'npm test'],
   ['G1-build', 'npm run build'],
   ['G2-migrations', 'rm -rf .data/migrations-gate && npm run db:generate -- --schema ./lib/db/schema.ts --dialect postgresql --out .data/migrations-gate'],
+  ['G3-memory-isolation', 'tsx --conditions=react-server --test tests/memory.server.ts'],
+  ['G5-outbox-reliability', 'tsx --conditions=react-server --test tests/outbox.server.ts'],
   ['G4-workflow-scan', "node -e \"const fs=require('fs'); const p='temporal/'; const bad=[]; for(const f of fs.readdirSync(p).filter(x=>x.includes('workflow')||x==='lead-workflow.ts')){const s=fs.readFileSync(p+f,'utf8'); if(/Date\\.now\\(|Math\\.random\\(|fetch\\(/.test(s)) bad.push(f)} if(bad.length){console.error('Workflow non déterministe:',bad.join(',')); process.exit(1)}\""],
+  ['G7-temporal-tests', 'npm run test:temporal'],
 ];
 const results = [];
 for (const [name, command] of gates) {
@@ -25,4 +28,4 @@ for (const [name, command] of gates) {
 }
 const report = { started, finished: new Date().toISOString(), results };
 writeFileSync('.data/gates.json', JSON.stringify(report, null, 2));
-console.log('Toutes les gates exécutables sont vertes. Les scénarios G3/G5/G6/G7/G8 restent couverts par les tests ciblés et la recette à compléter.');
+console.log('Toutes les gates exécutables sont vertes. G3, G5 et G7 ont été exécutées ; G6/G8 restent couvertes par la recette à compléter.');

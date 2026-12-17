@@ -121,3 +121,7 @@
 - `/dashboard/poste` fournit le premier poste multi-panneaux réel : demandes, échanges et mémoire.
 - Les interactions avancées et panneaux supplémentaires restent à compléter dans L7-L10.
 - Prochaine étape : gate complète, tests d’isolation/pannes et console opérationnelle.
+
+## Gates renforcées
+- G3 isolation mémoire, G5 fiabilité outbox et G7 tests Temporal sont maintenant des étapes officielles de `npm run gates`.
+- G6/G8 nécessitent encore une recette d’intégration contrôlée et une vérification opérationnelle finale.
