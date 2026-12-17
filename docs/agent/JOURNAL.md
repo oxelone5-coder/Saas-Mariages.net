@@ -52,3 +52,11 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Relecture adverse : aucun `after()`/déclenchement direct Gmail restant sur les chemins modifiés ; le fallback legacy est post-commit et conditionné à l’outbox désactivée.
 - Retour arrière : revert du commit de ce lot ou restauration depuis `backup/pre-transform`.
 - Commit préparé : fondations ingestion durable, mémoire versionnée, gates CI et documentation initiale.
+
+## Lot mémoire applicative — API et brouillons IA
+- Ajout de `app/api/memory/route.ts` : GET recherche, POST écriture provenance, PATCH correction utilisateur.
+- Toutes les opérations utilisent le contexte de session et forcent `teamId` côté serveur ; aucune équipe n’est acceptée depuis le payload.
+- `createAiDraft` récupère le contexte mémoire limité au lead et journalise la récupération via `buildMemoryContext` ; les contenus non confirmés sont explicitement signalés au modèle.
+- `npm run typecheck` : PASS.
+- Tests serveur ciblés outbox/lead : PASS, 22 tests.
+- Retour arrière : revert du commit de ce lot ; les tables mémoire existantes restent compatibles.

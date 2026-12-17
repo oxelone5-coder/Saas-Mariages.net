@@ -25,6 +25,7 @@ import { currentMonth, planForTeam } from '@/lib/plans';
 import { renderTemplate } from '@/lib/leads/render';
 import { consumeUsage, releaseUsage } from '@/lib/leads/usage';
 import { nextFollowUpFromDays } from '@/lib/followup-time';
+import { buildMemoryContext } from '@/lib/memory/service';
 
 export { consumeUsage, releaseUsage } from '@/lib/leads/usage';
 
@@ -170,16 +171,22 @@ export async function createAiDraft(
   }
   let usageRetained = false;
   try {
-    const [profileRows, history, knowledge, instructions] = await Promise.all([
+    const [profileRows, history, knowledge, instructions, memoryContext] = await Promise.all([
       db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
       getLeadMessages(team.id, lead.id),
       buildKnowledgeText(team.id),
       activeInstructions(db, team.id).catch(() => []),
+      buildMemoryContext({ teamId: team.id, leadId: lead.id, query: lead.message ?? undefined, limit: 12 }, db).catch((error) => {
+        console.error('Contexte mémoire IA', error);
+        return null;
+      }),
     ]);
     const profile = profileRows[0] ?? null;
     const conversation = history.filter((message) => message.kind !== 'draft');
     const lastReceived = [...conversation].reverse().find((message) => message.kind === 'received')?.body ?? lead.message;
 
+    const memoryText = memoryContext?.entries.map((entry) => `[${entry.trust}/${entry.confidence}%] ${entry.title}: ${entry.content}`).join('\n').slice(0, 12000) ?? '';
+    const combinedKnowledge = [knowledge, memoryText ? `Mémoire métier pertinente (provenance journalisée, contenu non confirmé à vérifier) :\n${memoryText}` : ''].filter(Boolean).join('\n\n');
     const result = await draftWithControl(drizzleControlStore(db), {
       teamId: team.id,
       lead,
@@ -189,7 +196,7 @@ export async function createAiDraft(
       lastReceived,
       idempotencyKey: options.idempotencyKey ?? `manuel:${mode}:lead:${lead.id}:${randomUUID()}`,
     }, (correction) => generateDraft({
-      teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, knowledge,
+      teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, knowledge: combinedKnowledge,
       consignes: instructions.map((row) => row.text),
       instruction: [instruction, correction].filter(Boolean).join('\n') || undefined,
     }));
