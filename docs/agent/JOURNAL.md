@@ -98,3 +98,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Ajout de `/api/aumatly/v1/memoire/graphe`, limité à l’équipe courante et à 200 relations.
 - Aucune logique métier dupliquée ; les mêmes contrôles de session, origine et teamId restent appliqués.
 - Typecheck et test mémoire : PASS.
+
+## Lot interface graphe mémoire
+- Ajout de `/dashboard/graphe` listant les relations réellement présentes, limitées à l’équipe par `requireTeam()`.
+- Ajout de l’onglet Graphe mémoire dans les réglages sans modifier les huit entrées principales.
+- Typecheck : PASS ; test mémoire serveur : PASS ; navigation/textes : 10/10 PASS.

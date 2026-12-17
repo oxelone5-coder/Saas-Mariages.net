@@ -111,3 +111,8 @@
 - Contrats `/api/aumatly/v1/memoire`, `/consolider` et `/graphe` disponibles.
 - Les endpoints sont team-scoped et réutilisent les services mémoire natifs.
 - Prochaine étape : gate complète puis CRM multi-panneaux et gates de panne/isolation restantes.
+
+## État après interface graphe
+- `/dashboard/graphe` est disponible pour consulter les relations mémoire réelles.
+- Les routes mémoire, la page mémoire et le graphe sont maintenant accessibles dans l’espace authentifié.
+- Prochaine étape : gate complète puis CRM multi-panneaux, console ops et recette des gates G3-G8.
