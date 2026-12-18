@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { z } from 'zod';
 import { AgentRuntime, skillDefinition, toolDefinition } from '../lib/control/runtime';
+import { ToolGateway, defineGatewayTool } from '../lib/control/tool-gateway';
 import type { ControlStore } from '../lib/control/runner';
 
 function store(): ControlStore {
@@ -61,4 +63,25 @@ test('un outil soumis à validation humaine ne s’exécute pas sans approbation
 test('les skills absents du registre sont refusés et un skill existant est versionné', () => {
   assert.equal(skillDefinition('provenance').version, 1);
   assert.throws(() => skillDefinition('skill-inconnu'), /SKILL_NOT_FOUND/);
+});
+
+test('la Tool Gateway valide les entrées et conserve l’approbation humaine', async () => {
+  const gatewayTool = defineGatewayTool({
+    definition: toolDefinition('human-approval'),
+    input: z.object({ value: z.string().min(1) }),
+    output: z.object({ accepted: z.boolean() }),
+    sandboxed: true,
+    execute: async (_context, input) => ({ accepted: (input as { value: string }).value === 'ok' }),
+  });
+  const runtime = new AgentRuntime({ store: store(), tools: [gatewayTool] });
+  const gateway = new ToolGateway({ tools: [gatewayTool] });
+  const context = await runtime.createContext({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-context', objective: 'Valider', approvals: ['human-approval'] });
+  const result = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-run', objective: 'Valider', approvals: ['human-approval'] }, async (_context, run) => (
+    gateway.invoke(runtime, context, 'human-approval', { value: 'ok' }, run)
+  ));
+  assert.equal(result.status, 'succeeded', result.status === 'failed' ? result.error : undefined);
+  if (result.status === 'succeeded') assert.deepEqual(result.value, { accepted: true });
+  const invalid = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-invalid', objective: 'Valider', approvals: ['human-approval'] }, async (_context, run) => gateway.invoke(runtime, context, 'human-approval', {}, run));
+  assert.equal(invalid.status, 'failed');
+  if (invalid.status === 'failed') assert.match(invalid.error, /TOOL_INPUT_INVALID/);
 });

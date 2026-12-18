@@ -214,3 +214,10 @@
 - `lib/missions/handoffs.ts` implémente délégation, acceptation, rejet et complétion avec contrôle team scope, idempotence, transitions autorisées et protection contre les courses concurrentes.
 - Les handoffs publient `mission.handoff_proposed` et `mission.handoff_changed`; le dispatcher les rattache au workflow de mission existant.
 - Typecheck : PASS. La gate complète de ce lot reste à exécuter avant commit/push.
+
+
+## État après L12-5 — Tool Infrastructure — 2026-12-18
+- Ajout de `lib/control/tool-gateway.ts` : registre d’outils, validation Zod entrée/sortie, allowlist agent, sandbox obligatoire pour les écritures et erreurs codées.
+- La gateway réutilise `AgentRuntime.invokeTool` et `runAgent`; elle ne crée aucun chemin d’exécution parallèle.
+- Tests runtime ciblés : 5/5 PASS ; typecheck : PASS.
+- Gate complète encore en cours avant commit/push de L12-5. L12-6 à L12-10 restent à construire.
