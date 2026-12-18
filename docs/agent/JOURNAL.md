@@ -171,3 +171,10 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Après fusion `b6ae62b`, `npm run e2e` : 49 tests PASS sur 50, 1 test ignoré volontairement (duplication du scénario multi-appareils téléphone ; scénario exécuté avec succès dans le projet ordinateur avec second contexte téléphone).
 - `main` local et `origin/main` sont alignés sur `b6ae62b`; `aumatly/transform-v3` et son remote sont alignés sur `d0f08dc`; l’arbre de travail est propre.
 - La gate G0-G8, la suite `npm test`, le typecheck, le build inclus dans la gate et la recette E2E sont validés. Les vérifications externes listées dans les runbooks restent volontairement non réalisées sans accès production ni autorisation de déploiement.
+
+## Reprise 2026-12-18 — sauvegarde et pré-vol
+- Cloné `https://github.com/oxelone5-coder/Saas-Mariages.net.git`; HEAD `f336daf193f6b2f7e16c35bc253d63b626aa4990`, branche initiale `main`, arbre propre.
+- Avant inspection détaillée : bundle créé et vérifié (histoire complète), archive de travail créée sans `.env*`, `node_modules`, `.next`; 1 522 entrées listées. L’aperçu initial avec `head` a clos un pipeline par SIGPIPE (code 141); archive vérifiée ensuite en listant intégralement dans un fichier, sans perte.
+- Un tag `backup/pre-transform` préexistant pointait déjà vers une révision différente; conservé intact. Tag de sauvegarde local `backup/pre-transform-20261218` ajouté à `f336daf`.
+- `POSTGRES_URL` absent; aucun service externe appelé. GitHub CLI authentifié `oxelone5-coder`; seule l’URL du fork utilisateur est configurée comme `origin`.
+- Branche locale `aumatly/transform` créée depuis la révision sauvegardée. Audit du contenu et des fonctionnalités d’agents non commencé au moment de cette entrée.
