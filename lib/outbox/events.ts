@@ -28,6 +28,12 @@ export const OUTBOX_EVENT_SCHEMAS = {
   'blocked_date.changed': z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), action: z.enum(['blocked', 'released']) }),
   /** Une boîte Gmail doit être (re)synchronisée (workflow de boîte déjà démarré ou à démarrer). */
   'mailbox.sync_requested': z.object({ destinationId: id }),
+  /** Une mission agentique est prête à être planifiée par Temporal. */
+  'mission.created': z.object({ missionId: id }),
+  /** L'état durable d'une mission a changé ; le workflow relit la mission en base. */
+  'mission.status_changed': z.object({ missionId: id, from: z.string().max(12), to: z.string().max(12) }),
+  /** Une tâche de mission a franchi ses dépendances et peut être exécutée. */
+  'mission.task_ready': z.object({ missionId: id, taskId: id }),
 } as const;
 
 export type OutboxEventType = keyof typeof OUTBOX_EVENT_SCHEMAS;
@@ -53,6 +59,7 @@ export function aggregateOf(eventType: OutboxEventType, payload: OutboxPayloads[
   if (eventType.startsWith('lead.')) return { type: 'lead', id: (payload as { leadId: number }).leadId };
   if (eventType.startsWith('blocked_date.')) return { type: 'blocked_date', id: 0 };
   if (eventType.startsWith('mailbox.')) return { type: 'mailbox', id: (payload as { destinationId: number }).destinationId };
+  if (eventType.startsWith('mission.')) return { type: 'mission', id: (payload as { missionId: number }).missionId };
   return { type: 'team', id: 0 };
 }
 

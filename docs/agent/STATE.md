@@ -198,3 +198,12 @@
 - Les outils sont revalidés à l’exécution selon l’autonomie effective et l’approbation humaine explicite.
 - Tests ciblés L12-1/L12-2 : 9/9 PASS. Typecheck : PASS.
 - Prochaine étape : gates complètes puis raccordement progressif aux outils métier et préparation de L12-3 Mission Engine.
+
+
+## État après L12-3 — Mission Engine — 2026-12-18
+- Ajout de `agent_missions`, `agent_mission_tasks`, `agent_mission_task_dependencies` et `agent_mission_attempts` dans la migration additive `0039_low_skrulls.sql`.
+- `work_tasks` n’est pas doublée : les tâches agentiques peuvent la référencer pour leur projection opérationnelle humaine.
+- Ajout de `lib/missions/service.ts` : validation Zod, idempotence team-scoped, DAG sans cycle, priorité, états ready/running/succeeded/failed et reprise de readiness.
+- Les mutations publient `mission.created`, `mission.task_ready` et `mission.status_changed` dans l’Outbox transactionnelle ; le dispatcher prépare le démarrage idempotent de `missionWorkflow`.
+- Tests ciblés PGlite : 2/2 PASS ; typecheck : PASS.
+- L12-3 est livré sur la branche de travail, mais L12-4 à L12-10 restent à construire ; le projet global n’est pas terminé.

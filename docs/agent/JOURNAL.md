@@ -189,3 +189,11 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Aucun scheduler, aucune migration et aucun accès fournisseur introduits; les handlers métier seront raccordés via la future Tool Infrastructure L12-5.
 - Documentation : `docs/implementation/12-l12-2-agent-runtime.md`.
 - Validation intermédiaire : 9 tests ciblés PASS, typecheck PASS.
+
+## Lot L12-3 — Mission Engine
+- Ajout de la migration additive `0039_low_skrulls.sql` et des tables `agent_missions`, `agent_mission_tasks`, `agent_mission_task_dependencies`, `agent_mission_attempts`.
+- Décision structurante : réutiliser `work_tasks` comme projection CRM optionnelle au lieu de créer une seconde table générique de tâches.
+- `lib/missions/service.ts` persiste les plans dans une transaction, vérifie les dépendances et cycles, applique l’idempotence par équipe, calcule les tâches `ready` et publie les événements Outbox de mission.
+- `lib/outbox/dispatcher.ts` route les événements de mission vers le démarrage idempotent de `missionWorkflow`, sans accès DB direct dans un workflow.
+- Tests ciblés PGlite : 2/2 PASS ; `npm run typecheck` : PASS.
+- Retour arrière : revert du commit du lot ; la migration est additive et ne supprime pas les tables historiques.

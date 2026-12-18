@@ -36,6 +36,8 @@ export interface TemporalBridge {
   signalLead(teamId: number, leadId: number, signal: 'coupleARepondu' | 'envoye' | 'nouveauBrouillon' | 'cloturer' | 'miseAJour', args?: unknown[]): Promise<string | null>;
   validateDraft(teamId: number, leadId: number, channel: 'mariages' | 'email'): Promise<string | null>;
   startMailbox(teamId: number, destinationId: number): Promise<string | null>;
+  /** Démarrage idempotent du workflow de mission ; optionnel pour les doubles de test historiques. */
+  startMission?(teamId: number, missionId: number): Promise<string | null>;
 }
 
 let cachedBridge: TemporalBridge | null = null;
@@ -64,6 +66,19 @@ export function defaultTemporalBridge(): TemporalBridge {
         taskQueue: TASK_QUEUE,
         workflowId: mailboxWorkflowId(destinationId),
         args: [teamId, destinationId],
+        workflowIdConflictPolicy: 'USE_EXISTING',
+      });
+      return handle.workflowId;
+    },
+    async startMission(teamId, missionId) {
+      const { temporalClient } = await import('@/lib/workflows/client');
+      const client = await temporalClient();
+      if (!client) return null;
+      const { TASK_QUEUE } = await import('@/temporal/shared');
+      const handle = await client.workflow.start('missionWorkflow', {
+        taskQueue: TASK_QUEUE,
+        workflowId: `aumatly-mission-${teamId}-${missionId}`,
+        args: [teamId, missionId],
         workflowIdConflictPolicy: 'USE_EXISTING',
       });
       return handle.workflowId;
@@ -175,6 +190,13 @@ export async function handleOutboxEvent(
     case 'mailbox.sync_requested': {
       const { destinationId } = payload as { destinationId: number };
       return requireSignal(bridge, () => bridge.startMailbox(event.teamId, destinationId));
+    }
+    case 'mission.created':
+    case 'mission.status_changed':
+    case 'mission.task_ready': {
+      const { missionId } = payload as { missionId: number };
+      if (!bridge.startMission) throw new OutboxRetryableError('Le pont Temporal ne sait pas démarrer les missions.');
+      return requireSignal(bridge, () => bridge.startMission!(event.teamId, missionId));
     }
     default: {
       const never: never = type;

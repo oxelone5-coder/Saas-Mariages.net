@@ -702,6 +702,102 @@ export const constitutionViolations = pgTable(
   (t) => [index('violations_team_rule_idx').on(t.teamId, t.ruleId, t.createdAt)]
 );
 
+// ── Mission Engine L12-3 ─────────────────────────────────────────────────────
+// Une mission est l'unité durable d'orchestration. Les tâches CRM existantes
+// restent la vue opérationnelle humaine ; ces tables portent le graphe agentique.
+export const MISSION_STATUSES = ['planned', 'running', 'paused', 'succeeded', 'failed', 'blocked', 'cancelled'] as const;
+export type MissionStatus = (typeof MISSION_STATUSES)[number];
+export const MISSION_TASK_STATUSES = ['pending', 'ready', 'running', 'succeeded', 'failed', 'blocked', 'cancelled'] as const;
+export type MissionTaskStatus = (typeof MISSION_TASK_STATUSES)[number];
+
+export const agentMissions = pgTable(
+  'agent_missions',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 200 }).notNull(),
+    objective: text('objective').notNull(),
+    status: varchar('status', { length: 12 }).$type<MissionStatus>().notNull().default('planned'),
+    priority: integer('priority').notNull().default(3),
+    idempotencyKey: varchar('idempotency_key', { length: 200 }).notNull(),
+    input: jsonb('input').$type<Record<string, unknown>>().notNull().default({}),
+    result: jsonb('result').$type<Record<string, unknown>>(),
+    createdById: integer('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+    startedAt: timestamp('started_at'),
+    finishedAt: timestamp('finished_at'),
+    nextAttemptAt: timestamp('next_attempt_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('agent_missions_team_idempotency_idx').on(t.teamId, t.idempotencyKey),
+    index('agent_missions_team_status_priority_idx').on(t.teamId, t.status, t.priority, t.createdAt),
+  ]
+);
+
+export const agentMissionTasks = pgTable(
+  'agent_mission_tasks',
+  {
+    id: serial('id').primaryKey(),
+    missionId: integer('mission_id').notNull().references(() => agentMissions.id, { onDelete: 'cascade' }),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    key: varchar('key', { length: 100 }).notNull(),
+    title: varchar('title', { length: 200 }).notNull(),
+    agentName: varchar('agent_name', { length: 50 }).notNull(),
+    status: varchar('status', { length: 10 }).$type<MissionTaskStatus>().notNull().default('pending'),
+    priority: integer('priority').notNull().default(3),
+    input: jsonb('input').$type<Record<string, unknown>>().notNull().default({}),
+    output: jsonb('output').$type<Record<string, unknown>>(),
+    workTaskId: integer('work_task_id').references(() => workTasks.id, { onDelete: 'set null' }),
+    attempts: integer('attempts').notNull().default(0),
+    availableAt: timestamp('available_at'),
+    startedAt: timestamp('started_at'),
+    finishedAt: timestamp('finished_at'),
+    error: text('error'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('agent_mission_tasks_mission_key_idx').on(t.missionId, t.key),
+    index('agent_mission_tasks_team_status_idx').on(t.teamId, t.status, t.priority, t.availableAt),
+  ]
+);
+
+export const agentMissionTaskDependencies = pgTable(
+  'agent_mission_task_dependencies',
+  {
+    id: serial('id').primaryKey(),
+    missionId: integer('mission_id').notNull().references(() => agentMissions.id, { onDelete: 'cascade' }),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    taskId: integer('task_id').notNull().references(() => agentMissionTasks.id, { onDelete: 'cascade' }),
+    dependsOnTaskId: integer('depends_on_task_id').notNull().references(() => agentMissionTasks.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    uniqueIndex('agent_mission_task_dependencies_unique_idx').on(t.missionId, t.taskId, t.dependsOnTaskId),
+    index('agent_mission_task_dependencies_blocker_idx').on(t.missionId, t.dependsOnTaskId),
+  ]
+);
+
+export const agentMissionAttempts = pgTable(
+  'agent_mission_attempts',
+  {
+    id: serial('id').primaryKey(),
+    missionId: integer('mission_id').notNull().references(() => agentMissions.id, { onDelete: 'cascade' }),
+    taskId: integer('task_id').notNull().references(() => agentMissionTasks.id, { onDelete: 'cascade' }),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    attempt: integer('attempt').notNull(),
+    status: varchar('status', { length: 10 }).$type<'running' | 'succeeded' | 'failed'>().notNull().default('running'),
+    idempotencyKey: varchar('idempotency_key', { length: 240 }).notNull(),
+    error: text('error'),
+    startedAt: timestamp('started_at').notNull().defaultNow(),
+    finishedAt: timestamp('finished_at'),
+  },
+  (t) => [
+    uniqueIndex('agent_mission_attempts_idempotency_idx').on(t.teamId, t.idempotencyKey),
+    index('agent_mission_attempts_task_idx').on(t.teamId, t.taskId, t.attempt),
+  ]
+);
+
 // ── Boîte Gmail du prestataire (lue seulement après sa connexion Google) ────────────────────────
 
 export const MAIL_CATEGORIES = ['demande', 'couple', 'administratif', 'publicite', 'autre'] as const;
@@ -1596,4 +1692,3 @@ export const automationFlows = pgTable(
   (t) => [uniqueIndex('automation_flows_team_name_idx').on(t.teamId, t.name), index('automation_flows_team_status_idx').on(t.teamId, t.status)]
 );
 export type AutomationFlow = typeof automationFlows.$inferSelect;
-
