@@ -197,3 +197,11 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - `lib/outbox/dispatcher.ts` route les événements de mission vers le démarrage idempotent de `missionWorkflow`, sans accès DB direct dans un workflow.
 - Tests ciblés PGlite : 2/2 PASS ; `npm run typecheck` : PASS.
 - Retour arrière : revert du commit du lot ; la migration est additive et ne supprime pas les tables historiques.
+
+
+## Lot L12-4 — Multi-Agent Orchestration
+- Ajout de `agent_handoffs` et de `lib/missions/handoffs.ts` pour la délégation entre agents fonctionnels.
+- Les transitions sont bornées (`proposed`, `accepted`, `rejected`, `completed`), team-scoped, idempotentes et protégées contre les mises à jour concurrentes.
+- Les mutations sont transactionnelles avec Outbox et réutilisent `missionWorkflow`; aucun runtime conversationnel parallèle n’est introduit.
+- Migration `0040_slimy_serpent_society.sql` générée et typecheck PASS.
+- Gate complète à exécuter avant commit/push de ce lot.

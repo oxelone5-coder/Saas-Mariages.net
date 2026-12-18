@@ -798,6 +798,31 @@ export const agentMissionAttempts = pgTable(
   ]
 );
 
+export const HANDOFF_STATUSES = ['proposed', 'accepted', 'rejected', 'completed'] as const;
+export type HandoffStatus = (typeof HANDOFF_STATUSES)[number];
+
+export const agentHandoffs = pgTable(
+  'agent_handoffs',
+  {
+    id: serial('id').primaryKey(),
+    missionId: integer('mission_id').notNull().references(() => agentMissions.id, { onDelete: 'cascade' }),
+    taskId: integer('task_id').notNull().references(() => agentMissionTasks.id, { onDelete: 'cascade' }),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    fromAgent: varchar('from_agent', { length: 50 }).notNull(),
+    toAgent: varchar('to_agent', { length: 50 }).notNull(),
+    purpose: varchar('purpose', { length: 500 }).notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    status: varchar('status', { length: 10 }).$type<HandoffStatus>().notNull().default('proposed'),
+    idempotencyKey: varchar('idempotency_key', { length: 240 }).notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('agent_handoffs_team_idempotency_idx').on(t.teamId, t.idempotencyKey),
+    index('agent_handoffs_team_status_idx').on(t.teamId, t.status, t.createdAt),
+  ]
+);
+
 // ── Boîte Gmail du prestataire (lue seulement après sa connexion Google) ────────────────────────
 
 export const MAIL_CATEGORIES = ['demande', 'couple', 'administratif', 'publicite', 'autre'] as const;

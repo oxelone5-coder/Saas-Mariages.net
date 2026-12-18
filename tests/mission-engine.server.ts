@@ -23,10 +23,10 @@ test('Mission Engine : la migration crée les tables additives sans toucher work
   await migrate(database, { migrationsFolder: './lib/db/migrations' });
   const result = await database.execute(sql`
     select table_name from information_schema.tables
-    where table_schema = 'public' and table_name in ('work_tasks', 'agent_missions', 'agent_mission_tasks', 'agent_mission_task_dependencies', 'agent_mission_attempts')
+    where table_schema = 'public' and table_name in ('work_tasks', 'agent_missions', 'agent_mission_tasks', 'agent_mission_task_dependencies', 'agent_mission_attempts', 'agent_handoffs')
     order by table_name
   `);
   assert.deepEqual(result.rows.map((row) => (row as { table_name: string }).table_name), [
-    'agent_mission_attempts', 'agent_mission_task_dependencies', 'agent_mission_tasks', 'agent_missions', 'work_tasks',
+    'agent_handoffs', 'agent_mission_attempts', 'agent_mission_task_dependencies', 'agent_mission_tasks', 'agent_missions', 'work_tasks',
   ]);
 });

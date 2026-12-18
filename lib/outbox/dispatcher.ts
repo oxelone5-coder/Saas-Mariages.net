@@ -193,7 +193,9 @@ export async function handleOutboxEvent(
     }
     case 'mission.created':
     case 'mission.status_changed':
-    case 'mission.task_ready': {
+    case 'mission.task_ready':
+    case 'mission.handoff_proposed':
+    case 'mission.handoff_changed': {
       const { missionId } = payload as { missionId: number };
       if (!bridge.startMission) throw new OutboxRetryableError('Le pont Temporal ne sait pas démarrer les missions.');
       return requireSignal(bridge, () => bridge.startMission!(event.teamId, missionId));

@@ -281,6 +281,13 @@
       "when": 1797593135672,
       "tag": "0039_low_skrulls",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797593970699,
+      "tag": "0040_slimy_serpent_society",
+      "breakpoints": true
     }
   ]
 }

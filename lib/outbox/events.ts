@@ -34,6 +34,8 @@ export const OUTBOX_EVENT_SCHEMAS = {
   'mission.status_changed': z.object({ missionId: id, from: z.string().max(12), to: z.string().max(12) }),
   /** Une tâche de mission a franchi ses dépendances et peut être exécutée. */
   'mission.task_ready': z.object({ missionId: id, taskId: id }),
+  'mission.handoff_proposed': z.object({ missionId: id, handoffId: id }),
+  'mission.handoff_changed': z.object({ missionId: id, handoffId: id, status: z.enum(['accepted', 'rejected', 'completed']) }),
 } as const;
 
 export type OutboxEventType = keyof typeof OUTBOX_EVENT_SCHEMAS;
