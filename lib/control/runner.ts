@@ -72,7 +72,7 @@ export interface ControlStore {
   reserveCall(agent: AgentRecord, teamId: number, day: string): Promise<'ok' | 'call_cap' | 'budget' | 'global_budget'>;
   addSpend(agentId: number, teamId: number, day: string, cents: number): Promise<void>;
   /** Crée l'exécution ; `null` si une autre exécution a pris la même clé entre-temps. */
-  createRun(run: { agentId: number; teamId: number; promptVersion: number; trigger: string; idempotencyKey: string; entityType?: string; entityId?: number }): Promise<number | null>;
+  createRun(run: { agentId: number; teamId: number; promptVersion: number; trigger: string; idempotencyKey: string; entityType?: string; entityId?: number; missionId?: number; taskId?: number }): Promise<number | null>;
   addStep(runId: number, step: StepRecord): Promise<void>;
   finishRun(runId: number, result: { status: RunStatus; costCents: number; tokens: number; outcome?: Record<string, unknown> | null; error?: string | null }): Promise<void>;
   recordViolation(v: { teamId: number; agentId: number; runId: number; ruleId: string; severity: Severity; actionTaken: string; detail: Record<string, unknown> }): Promise<void>;
@@ -152,6 +152,8 @@ export async function runAgent<T>(
     idempotencyKey: string;
     missionId?: string;
     taskId?: string;
+    missionDbId?: number;
+    taskDbId?: number;
     entity?: { type: string; id: number };
     summarize?: (value: T) => Record<string, unknown>;
     now?: Date;
@@ -177,6 +179,7 @@ export async function runAgent<T>(
   const runId = await store.createRun({
     agentId: agent.id, teamId: args.teamId, promptVersion: agent.promptVersion, trigger: args.trigger,
     idempotencyKey: args.idempotencyKey, entityType: args.entity?.type, entityId: args.entity?.id,
+    missionId: args.missionDbId, taskId: args.taskDbId,
   });
   if (runId === null) {
     const winner = await store.findRun(args.teamId, args.idempotencyKey);

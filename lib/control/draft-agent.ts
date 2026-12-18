@@ -43,6 +43,8 @@ export async function draftWithControl(
     dateBlocked: boolean;
     lastReceived?: string | null;
     idempotencyKey: string;
+    missionDbId?: number;
+    taskDbId?: number;
     env?: Record<string, string | undefined>;
     now?: Date;
   },
@@ -54,6 +56,8 @@ export async function draftWithControl(
     teamId: args.teamId,
     trigger: args.mode === 'relance' ? 'draft.relance' : 'draft.reponse',
     idempotencyKey: args.idempotencyKey,
+    missionDbId: args.missionDbId,
+    taskDbId: args.taskDbId,
     entity: { type: 'lead', id: args.lead.id },
     env: args.env,
     now: args.now,

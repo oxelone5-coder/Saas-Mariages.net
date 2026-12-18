@@ -163,7 +163,7 @@ export async function buildKnowledgeText(teamId: number): Promise<string> {
  * `idempotencyKey` : obligatoire pour les traitements automatiques (une seule exécution par événement).
  */
 export async function createAiDraft(
-  team: Team, lead: Lead, mode: 'reponse' | 'relance', instruction?: string, options: { idempotencyKey?: string } = {},
+  team: Team, lead: Lead, mode: 'reponse' | 'relance', instruction?: string, options: { idempotencyKey?: string; missionId?: number; taskId?: number } = {},
 ): Promise<DraftOutcome> {
   const plan = planForTeam(team);
   if (!(await consumeUsage(team.id, 'aiDrafts', plan.aiDraftsPerMonth))) {
@@ -195,6 +195,8 @@ export async function createAiDraft(
       dateBlocked: lead.dateConflict,
       lastReceived,
       idempotencyKey: options.idempotencyKey ?? `manuel:${mode}:lead:${lead.id}:${randomUUID()}`,
+      missionDbId: options.missionId,
+      taskDbId: options.taskId,
     }, (correction) => generateDraft({
       teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, knowledge: combinedKnowledge,
       consignes: instructions.map((row) => row.text),

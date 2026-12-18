@@ -5,7 +5,7 @@
 import { db } from '@/lib/db/drizzle';
 import { liveSyncDeps } from '@/lib/mailbox/run';
 import { syncMailbox } from '@/lib/mailbox/sync';
-import { blockMissionWithoutTaskHandlers } from '@/lib/missions/execution';
+import { executeMission } from '@/lib/missions/execution';
 import type { MailboxSyncResult } from './shared';
 
 export async function syncMailboxActivity(teamId: number, destinationId: number): Promise<MailboxSyncResult> {
@@ -21,7 +21,7 @@ export { leadSnapshot, notifyLead, prepareLeadDraft, remindPro, sendLeadDraft } 
 // ── Entretien quotidien (rapports, relances sans workflow, purge d'outbox) ────────────────
 export { runDailyMaintenance as dailyMaintenanceActivity } from '@/lib/leads/maintenance';
 
-// ── Mission Engine : marque explicitement les missions sans handler métier ───────────────
+// ── Mission Engine : exécute les handlers métier enregistrés par agent ────────────────────
 export async function runMissionActivity(teamId: number, missionId: number) {
-  return blockMissionWithoutTaskHandlers(db as never, teamId, missionId);
+  return executeMission(db as never, teamId, missionId, undefined, 1);
 }

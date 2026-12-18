@@ -616,6 +616,8 @@ export const agentRuns = pgTable(
     promptVersion: integer('prompt_version').notNull(),
     entityType: varchar('entity_type', { length: 20 }),
     entityId: integer('entity_id'),
+    missionId: integer('mission_id'),
+    taskId: integer('task_id'),
     trigger: varchar('trigger', { length: 40 }).notNull(),
     idempotencyKey: varchar('idempotency_key', { length: 200 }).notNull(),
     status: varchar('status', { length: 10 }).$type<RunStatus>().notNull().default('running'),
@@ -630,6 +632,7 @@ export const agentRuns = pgTable(
     uniqueIndex('agent_runs_idempotency_idx').on(t.teamId, t.idempotencyKey),
     index('agent_runs_team_time_idx').on(t.teamId, t.startedAt),
     index('agent_runs_entity_idx').on(t.teamId, t.entityType, t.entityId),
+    index('agent_runs_mission_task_idx').on(t.teamId, t.missionId, t.taskId),
   ]
 );
 

@@ -5,11 +5,11 @@ import { AGENT_REGISTRY, MissionPlanSchema, canUseTool, validateMissionPlan } fr
 
 const basePlan = (): any => ({
   mission: {
-    id: 'mission_l12-demo01', teamId: 7, objective: 'Préparer une réponse', status: 'planned', createdBy: 'human:1',
+    id: 101, teamId: 7, objective: 'Préparer une réponse', status: 'planned', createdBy: 'human:1',
     idempotencyKey: 'mission-key-123', agent: { name: 'redaction', version: 3 }, metadata: {},
   },
   tasks: [{
-    id: 'task_l12-demo01', missionId: 'mission_l12-demo01', teamId: 7, title: 'Rédiger', status: 'ready',
+    id: 201, missionId: 101, teamId: 7, title: 'Rédiger', status: 'ready',
     assignedAgent: { name: 'redaction', version: 3 }, dependsOn: [], input: {},
   }],
   handoffs: [],
@@ -36,10 +36,10 @@ test('les plans inter-équipes sont rejetés', () => {
 
 test('les dépendances inconnues et auto-référencées sont rejetées', () => {
   const unknown = basePlan();
-  unknown.tasks[0]!.dependsOn = ['task_missing01'];
+  unknown.tasks[0]!.dependsOn = [202];
   assert.throws(() => validateMissionPlan(unknown), /TASK_DEPENDENCY_INVALID/);
   const self = basePlan();
-  self.tasks[0]!.dependsOn = ['task_l12-demo01'];
+  self.tasks[0]!.dependsOn = [201];
   assert.throws(() => validateMissionPlan(self), /TASK_DEPENDENCY_INVALID/);
 });
 
@@ -48,4 +48,15 @@ test('les outils soumis à validation humaine ne sont pas autorisés en L0', () 
   assert.equal(canUseTool('assistant', 'human-approval', 'L0'), false);
   assert.equal(canUseTool('redaction', 'human-approval', 'L1'), true);
   assert.equal(MissionPlanSchema.safeParse(basePlan()).success, true);
+});
+
+test('les IDs string de transport sont normalisés en IDs entiers des tables mission', () => {
+  const payload = basePlan();
+  payload.mission.id = '101';
+  payload.tasks[0]!.id = '201';
+  payload.tasks[0]!.missionId = '101';
+  const parsed = MissionPlanSchema.parse(payload);
+  assert.equal(parsed.mission.id, 101);
+  assert.equal(parsed.tasks[0]!.id, 201);
+  assert.equal(parsed.tasks[0]!.missionId, 101);
 });

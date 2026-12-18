@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createServer } from 'node:http';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -7,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import { validateMissionPlan } from '@/lib/missions/service';
 import { claimMissionTask, finishMissionTask } from '@/lib/missions/service';
 import { changeHandoffStatus, proposeHandoff } from '@/lib/missions/handoffs';
-import { blockMissionWithoutTaskHandlers } from '@/lib/missions/execution';
+import { blockMissionWithoutTaskHandlers, executeMission } from '@/lib/missions/execution';
 import { MissionStatusSchema, TaskStatusSchema } from '@/lib/control/contracts';
 
 test('Mission Engine : contrats de statuts alignés sur PostgreSQL', () => {
@@ -164,4 +165,57 @@ test('Mission Engine : handoffs acceptés, rejetés et complétés avec isolatio
   });
   assert.equal((await changeHandoffStatus(database as never, 1, rejected.id, 'rejected')).status, 'rejected');
   await assert.rejects(changeHandoffStatus(database as never, 1, rejected.id, 'completed'), /interdite/);
+});
+
+test('Mission Engine : une tâche redaction réelle passe par runAgent et persiste son brouillon', async (t) => {
+  const client = new PGlite();
+  const database = drizzle(client);
+  await migrate(database, { migrationsFolder: './lib/db/migrations' });
+  t.after(async () => { await client.close(); });
+
+  const output = {
+    subject: 'Votre mariage',
+    body: 'Bonjour, merci pour votre demande. Nous serions ravis d’échanger avec vous afin de préparer une proposition adaptée à votre journée. Pourriez-vous nous indiquer vos disponibilités pour un premier appel ? Bien cordialement.',
+    checks: [],
+    plan: ['Remercier le couple', 'Proposer un échange'],
+  };
+  const fakeOllama = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ message: { content: JSON.stringify(output) }, prompt_eval_count: 80, eval_count: 40 }));
+  });
+  await new Promise<void>((resolve) => fakeOllama.listen(0, '127.0.0.1', resolve));
+  t.after(async () => new Promise<void>((resolve, reject) => fakeOllama.close((error) => error ? reject(error) : resolve())));
+  const address = fakeOllama.address();
+  assert.ok(address && typeof address !== 'string');
+
+  const previous = {
+    db: (globalThis as typeof globalThis & { __db?: unknown }).__db,
+    ollamaUrl: process.env.OLLAMA_URL, ollamaModel: process.env.OLLAMA_MODEL,
+    gemini: process.env.GEMINI_API_KEY, xai: process.env.XAI_API_KEY,
+  };
+  t.after(() => {
+    (globalThis as typeof globalThis & { __db?: unknown }).__db = previous.db;
+    for (const [key, value] of [['OLLAMA_URL', previous.ollamaUrl], ['OLLAMA_MODEL', previous.ollamaModel], ['GEMINI_API_KEY', previous.gemini], ['XAI_API_KEY', previous.xai]] as const) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  (globalThis as typeof globalThis & { __db?: unknown }).__db = database;
+  process.env.OLLAMA_URL = `http://127.0.0.1:${address.port}`;
+  process.env.OLLAMA_MODEL = 'mission-test-model';
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.XAI_API_KEY;
+
+  await database.execute(sql`insert into teams (id, name) values (1, 'Équipe isolée')`);
+  await database.execute(sql`insert into leads (id, team_id, couple_name, message, status) values (10, 1, 'Camille et Alex', 'Nous cherchons un prestataire pour notre mariage.', 'nouveau')`);
+  await database.execute(sql`insert into agent_missions (id, team_id, title, objective, idempotency_key) values (91, 1, 'Répondre à une demande', 'Préparer une réponse relue par le prestataire', 'mission-redaction-91')`);
+  await database.execute(sql`insert into agent_mission_tasks (id, mission_id, team_id, key, title, agent_name, status, input, available_at) values (92, 91, 1, 'draft', 'Préparer le brouillon', 'redaction', 'ready', '{"leadId":"10","mode":"reponse"}', now())`);
+
+  const result = await executeMission(database as never, 1, 91);
+  assert.deepEqual(result, { status: 'terminal', missionStatus: 'succeeded' });
+  const [run] = (await database.execute(sql`select a.name, r.trigger, r.status, r.mission_id, r.task_id from agent_runs r join agents a on a.id = r.agent_id where r.team_id = 1`)).rows;
+  assert.deepEqual(run, { name: 'redaction', trigger: 'draft.reponse', status: 'succeeded', mission_id: 91, task_id: 92 });
+  const [saved] = (await database.execute(sql`select status, output->>'kind' as kind, output->>'leadId' as lead_id from agent_mission_tasks where id = 92`)).rows;
+  assert.deepEqual(saved, { status: 'succeeded', kind: 'draft', lead_id: '10' });
+  const [draft] = (await database.execute(sql`select kind, ai_generated from lead_messages where team_id = 1 and lead_id = 10`)).rows;
+  assert.deepEqual(draft, { kind: 'draft', ai_generated: true });
 });

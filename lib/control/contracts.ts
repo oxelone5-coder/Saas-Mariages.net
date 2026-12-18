@@ -45,8 +45,14 @@ export type AgentRegistryEntry = z.infer<typeof AgentRegistryEntrySchema>;
 export const MissionStatusSchema = z.enum(MISSION_STATUSES);
 export type MissionStatus = DbMissionStatus;
 
+// La base mission engine utilise des clés serial entières ; z.coerce accepte aussi leur transport JSON en chaîne.
+const DatabaseIdSchema = z.union([
+  z.number().int().min(1).max(2_147_483_647),
+  z.string().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(z.number().int().min(1).max(2_147_483_647)),
+]);
+
 export const MissionSchema = z.object({
-  id: z.string().regex(/^mission_[a-zA-Z0-9_-]{8,100}$/),
+  id: DatabaseIdSchema,
   teamId: z.number().int().positive(),
   objective: z.string().trim().min(1).max(2000),
   status: MissionStatusSchema,
@@ -61,22 +67,22 @@ export const TaskStatusSchema = z.enum(MISSION_TASK_STATUSES);
 export type TaskStatus = DbMissionTaskStatus;
 
 export const MissionTaskSchema = z.object({
-  id: z.string().regex(/^task_[a-zA-Z0-9_-]{8,100}$/),
-  missionId: z.string().regex(/^mission_[a-zA-Z0-9_-]{8,100}$/),
+  id: DatabaseIdSchema,
+  missionId: DatabaseIdSchema,
   teamId: z.number().int().positive(),
   title: z.string().trim().min(1).max(300),
   status: TaskStatusSchema,
   assignedAgent: AgentRefSchema,
-  dependsOn: z.array(z.string().regex(/^task_[a-zA-Z0-9_-]{8,100}$/)).max(50),
+  dependsOn: z.array(DatabaseIdSchema).max(50),
   input: z.record(z.string(), z.unknown()).default({}),
   output: z.record(z.string(), z.unknown()).optional(),
 }).strict();
 export type MissionTask = z.infer<typeof MissionTaskSchema>;
 
 export const HandoffSchema = z.object({
-  id: z.string().regex(/^handoff_[a-zA-Z0-9_-]{8,100}$/),
-  missionId: z.string().regex(/^mission_[a-zA-Z0-9_-]{8,100}$/),
-  taskId: z.string().regex(/^task_[a-zA-Z0-9_-]{8,100}$/),
+  id: DatabaseIdSchema,
+  missionId: DatabaseIdSchema,
+  taskId: DatabaseIdSchema,
   teamId: z.number().int().positive(),
   fromAgent: AgentRefSchema,
   toAgent: AgentRefSchema,

@@ -58,12 +58,15 @@ const missionActivities = proxyActivities<typeof activities>({
 
 export type MissionWorkflowResult = Awaited<ReturnType<typeof activities.runMissionActivity>>;
 
-/**
- * Démarrage durable d’une mission. Tant qu’aucun handler métier n’est enregistré,
- * l’activité persiste un état bloqué explicite au lieu de simuler l’exécution des agents.
- */
+/** Exécute les lots disponibles et laisse Temporal réveiller les tâches à reprise différée. */
 export async function missionWorkflow(teamId: number, missionId: number): Promise<MissionWorkflowResult> {
-  return missionActivities.runMissionActivity(teamId, missionId);
+  for (let round = 0; round < 100; round++) {
+    const result = await missionActivities.runMissionActivity(teamId, missionId);
+    if (result.status !== 'running') return result;
+    // La readiness est durable en base ; le timer évite une boucle active et relit les dépendances/reprises.
+    await condition(() => false, '30 seconds');
+  }
+  return continueAsNew<typeof missionWorkflow>(teamId, missionId);
 }
 
 export { leadLifecycleWorkflow } from './lead-workflow';
