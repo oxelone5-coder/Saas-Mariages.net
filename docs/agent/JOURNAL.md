@@ -211,3 +211,26 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Les écritures restent soumises à `runAgent`, aux politiques d’autonomie et à l’approbation humaine ; aucun outil inconnu ou non découvert ne peut être appelé.
 - Test runtime ciblé : 5/5 PASS ; typecheck : PASS.
 - Gate complète : PASS ; commit initial poussé puis correction documentaire en cours.
+
+
+## Reprise d’audit et durcissement runtime — 18 décembre 2026
+
+La copie de référence à `4dc0097` a été reprise sur la branche dédiée `agents/aumatly-l12-mission-temporal-2026-12-18`. La gate complète après modifications a terminé avec le code 0; G3, G5, G6, G7 et G8 ont été exécutées. Aucun commit ni push.
+
+Le patch modifie `runner.ts`, `contracts.ts`, `runtime.ts`, `tool-gateway.ts` et `tests/control-runtime.test.ts`. Il retarde le chargement mémoire jusqu’après l’admission du run, lie le contexte à l’identité du run, applique le plafond codé de l’agent, et exige une autorité injectée pour valider les approbations. Les écritures échouent fermé si aucun exécuteur d’isolation n’est configuré. Les validations exécutées après ce patch sont `npm run typecheck` PASS et 7/7 tests runtime PASS.
+
+L’audit a invalidé l’affirmation antérieure selon laquelle `missionWorkflow` existait déjà : le dispatcher le demande, mais `temporal/workflows.ts` ne l’exporte pas et `temporal/activities.ts` ne possède aucune activité de mission. Les six tests Temporal actuels ne couvrent pas ce flux. Le runtime et la gateway n’ont pas de branchement métier de production repéré; l’exécuteur isolé et le vérificateur d’approbation de production restent à fournir.
+
+Les recommandations visuelles et les captures d’interfaces réelles sont consignées hors dépôt dans `VISUAL_REFERENCE_BENCHMARK.md`. Les workspaces spécialisés et les graphes opérationnels restent des lots L13 à construire.
+
+Suite : raccorder uniquement des handlers métier réels, puis ajouter les validations de concurrence, reprise et annulation. Aucun e-mail, paiement, appel externe à effet, migration de production, déploiement ou opération upstream n’a été effectué.
+
+
+## L12-3 — Workflow Temporal mission fail-closed — 18 décembre 2026
+- Création de la branche locale `agents/aumatly-l12-mission-temporal-2026-12-18`; les changements antérieurs sont conservés, sans commit ni push.
+- `missionWorkflow` est maintenant exporté et appelle `runMissionActivity`; l’identifiant est centralisé dans `temporal/shared.ts`.
+- `blockMissionWithoutTaskHandlers` valide l’équipe et bloque les tâches pending/ready et la mission si aucun handler métier n’est enregistré. Aucun faux résultat, appel agent ou tentative n’est créé.
+- Couverture : PGlite confirme team-scope, blocage, répétition et absence de sortie; Temporal confirme l’export, l’appel d’activité et la propagation du résultat.
+- Résultats ciblés : typecheck PASS; Mission Engine 3/3; Outbox 16/16; Temporal mission 1/1.
+- `npm run gates` : code 0; G3, G5, G6, G7 et G8 exécutées; recette manuelle séparée. Aucun service externe, migration production, e-mail, paiement ou déploiement.
+- Suite : implémenter un handler métier réel à travers `runAgent`/permissions/outils, puis les tentatives, reprises, annulations et tests de concurrence.

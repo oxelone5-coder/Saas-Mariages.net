@@ -1,31 +1,28 @@
 # L12-3 — Mission Engine
 
-## Objectif
+## État réel
 
-L12-3 introduit une persistance durable des missions agentiques sans créer un deuxième système de tâches CRM. `work_tasks` reste la vue opérationnelle humaine ; `agent_missions` et ses tables filles portent le graphe d’exécution multi-agents.
+Les tables de mission et de tâches existent dans les migrations additives `0039_low_skrulls.sql` et `0040_slimy_serpent_society.sql`. `lib/missions/service.ts` valide le graphe, crée la mission, les tâches et dépendances dans une transaction, et publie des événements Outbox. `lib/missions/handoffs.ts` persiste les transferts entre agents.
+
+`missionWorkflow` est maintenant exporté par `temporal/workflows.ts`; `temporal/activities.ts` expose `runMissionActivity`, et le worker charge ces activités. L’activité `blockMissionWithoutTaskHandlers` vérifie l’équipe puis persiste `blocked` sur la mission et ses tâches pending/ready, car aucun handler métier de production n’est enregistré. Elle ne produit pas de résultat ni de tentative d’agent. L’orchestration démarre; l’exécution agentique reste indisponible.
 
 ## Modèle persistant
 
-- `agent_missions` : objectif, priorité 1–5, état, clé d’idempotence team-scoped, entrée/résultat et fenêtres de reprise.
-- `agent_mission_tasks` : nœuds du plan, agent fonctionnel ciblé, état, tentative, disponibilité et lien optionnel vers `work_tasks`.
-- `agent_mission_task_dependencies` : arêtes du DAG, avec contrainte d’unicité et team scope.
-- `agent_mission_attempts` : point d’extension pour les tentatives idempotentes, leases et reprise après panne.
+- `agent_missions` : objectif, priorité, statut, clé d’idempotence team-scoped, entrée/résultat et fenêtres de reprise.
+- `agent_mission_tasks` : agent cible, état, tentative, disponibilité, sortie, erreur et lien optionnel vers `work_tasks`.
+- `agent_mission_task_dependencies` : arêtes du DAG.
+- `agent_mission_attempts` : table disponible pour les tentatives persistées.
+- `agent_handoffs` : délégations persistées avec statuts contrôlés.
 
-La migration `0039_low_skrulls.sql` est additive et ne détruit aucune table existante.
+## Lacunes à traiter avant de déclarer L12-3/L12-4 opérationnels
 
-## Services et invariants
+- Le workflow Temporal déterministe est exporté et le test Temporal le démarre directement; le chemin Outbox appelle ce workflow par identifiant stable.
+- Implémenter des activités PostgreSQL idempotentes pour réserver les tâches, enregistrer les tentatives et appliquer les transitions.
+- Relier les activités à des handlers réels des huit agents. Une tâche sans handler doit rester explicitement bloquée; elle ne doit jamais être marquée réussie artificiellement.
+- Aligner les statuts entre `lib/control/contracts.ts` et `lib/db/schema.ts`.
+- Encadrer les transitions de mission, les erreurs, l’annulation, les reprises et la readiness par des transactions testées sous concurrence.
+- Ajouter des tests PGlite d’isolation et d’idempotence, ainsi que des tests Temporal de démarrage, reprise et annulation.
 
-`lib/missions/service.ts` valide les entrées Zod, refuse les clés dupliquées, les dépendances absentes et les cycles, puis écrit mission, tâches, arêtes et événement `mission.created` dans une même transaction. Les tâches sans prérequis deviennent immédiatement `ready` et émettent `mission.task_ready`.
+## Preuves disponibles
 
-`refreshMissionReadiness` rend prêtes les tâches dont tous les prérequis sont `succeeded`. `setMissionStatus` est team-scoped, idempotent sur le même état et publie `mission.status_changed`. Tous les événements ne contiennent que des identifiants et des états, jamais de données personnelles.
-
-## Temporal
-
-Le dispatcher Outbox reconnaît les trois événements de mission et démarre de façon idempotente `missionWorkflow` via un pont étroit. Le workflow devra appeler des activités pour lire ou modifier PostgreSQL ; aucun accès base, réseau ou fichier ne doit être ajouté dans le workflow lui-même.
-
-## Vérifications
-
-- `npm run typecheck` : PASS.
-- Tests ciblés PGlite : 2/2 PASS (DAG/cycle et présence des tables additives, avec `work_tasks` conservée).
-
-Ce lot ne constitue pas l’achèvement de L12 : délégation multi-agents, Tool Infrastructure, workspaces, graphe, analytics, UI avancée et charge restent à implémenter.
+`tests/mission-engine.server.ts` contient 3 tests PGlite, dont le blocage fail-closed, l’isolation team-scoped et la répétition idempotente. Le nouveau test Temporal vérifie l’export, l’appel de l’activité et la propagation du résultat. La gate complète `npm run gates` sur la branche a terminé avec le code 0; 7 tests Temporal passent. Ces tests ne prouvent pas l’exécution des agents, les reprises ou les annulations.

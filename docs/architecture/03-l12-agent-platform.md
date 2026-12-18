@@ -1,53 +1,40 @@
-# L12 — Plateforme agentique commune
+# L12/L13 — Plateforme agentique et postes spécialisés
 
-## Statut
+## État vérifié au 18 décembre 2026
 
-Proposition d’architecture et premier lot implémenté sur `aumatly/transform-v4`. Ce lot est additif, sans migration, et ne remplace pas le runner existant.
+La branche `aumatly/transform-v4` contient un registre de contrats, un runtime commun, la persistance des missions, les handoffs et une gateway d’outils. Les huit identités historiques restent définies dans `lib/control/runner.ts` et passent par `runAgent`. La branche locale `agents/aumatly-l12-mission-temporal-2026-12-18` durcit les frontières d’exécution et ajoute le point d’entrée Temporal fail-closed. Ses changements ne sont pas committés ni publiés.
 
-## Audit synthétique des huit agents
+Le runtime et la gateway ne sont pas raccordés à des handlers métier de production dans les fichiers applicatifs explorés. Le registre décrit des capacités; il ne prouve pas leur exécution. La page d’état du dépôt et le présent audit doivent donc distinguer l’infrastructure déclarée des fonctions activées.
 
-Les huit agents sont déjà exécutés par le même `runAgent`, avec les mêmes garanties de profil, plafond d’autonomie, budget, idempotence, journalisation, escalade et arrêt d’urgence. Le registre L12 est donc dérivé de `AGENT_DEFINITIONS` afin d’éviter une seconde source de vérité.
+## Agents et infrastructure commune
 
-| Agent | Plafond | Capacité principale | Limite constatée avant L12 |
-|---|---:|---|---|
-| `redaction` | L2 | propositions de réponses et relances | pas de contrat central de mission/handoff |
-| `tri` | L1 | classement d’e-mails | skills et outils implicites |
-| `tri-drive` | L1 | proposition de classement Drive | absence de plan durable commun |
-| `compte_rendu` | L0 | documents prestataire | sortie non normalisée au niveau plateforme |
-| `mise_en_place` | L0 | fiche d’activité | pas de registry versionné |
-| `production` | L0 | recettes et préparations | handoff non contractualisé |
-| `assistance` | L0 | réponses issues du centre d’aide | provenance non exprimée dans un contrat commun |
-| `assistant` | L0 | conversation portail en lecture seule | interface de mission non partagée |
+`AGENT_DEFINITIONS` reste la source de vérité pour les huit rôles et leurs plafonds d’autonomie. `AGENT_REGISTRY` déclare des skills et outils versionnés. `runAgent` conserve le kill switch, les budgets, l’idempotence, la journalisation et les escalades.
 
-## Architecture cible
+Le patch runtime retarde le chargement mémoire jusqu’à l’admission du run. Il lie le contexte à l’équipe, l’agent, la mission et la tâche. Les approbations sont des identifiants opaques vérifiés par une autorité injectée, avec une portée comprenant le run et le payload. Sans autorité configurée, les outils concernés sont refusés.
 
-- **Registry** : `AGENT_DEFINITIONS` reste la source de vérité du rôle, du plafond d’autonomie et de la version de prompt. `AGENT_REGISTRY` ajoute les skills et outils déclaratifs dérivés.
-- **Skills** : contrats versionnés, capacités explicites (`read`, `propose`, `write`, `external`) et indication de réversibilité. Aucun skill ne contourne `runAgent`.
-- **Tool gateway** : les outils sont nommés, versionnés et déclarent s’ils sont en lecture seule ou soumis à validation humaine. L’accès est vérifié avant l’exécution; l’implémentation métier reste dans les services existants.
-- **Missions / tâches / handoffs** : contrats Zod team-scoped, idempotency-key obligatoire pour une mission, dépendances explicites et validation des références. Le plan est un objet transportable; sa persistance viendra après benchmark et revue du schéma.
-- **Permissions / budgets** : la limite effective reste `min(profil, AGENT_DEFINITIONS)`. Les budgets et kill switches restent dans `ControlStore` et ne sont pas recopiés dans le registry.
-- **PostgreSQL** : source de vérité métier. Une future migration pourra ajouter missions/tâches/handoffs et leurs événements Outbox, sans stocker l’état durable dans Temporal.
-- **Temporal** : orchestrateur durable des workflows. Les workflows recevront des snapshots et appelleront des activités; ils ne liront ni PostgreSQL, ni réseau, ni système de fichiers directement.
-- **UI / observabilité** : la console système existante pourra afficher registry, missions, handoffs, latences, coûts et escalades. Les futures métriques distingueront faits, calculs, heuristiques, simulations et recommandations.
+La gateway exige un `ToolIsolationExecutor` pour toute écriture et échoue fermé en son absence. Le dépôt n’en contient pas d’implémentation de production. La validation de sortie intervient après le handler; les outils à effets de bord devront adopter une étape de préparation avant commit.
 
-## Contrats livrés dans L12-1
+## Missions, handoffs et Temporal
 
-`lib/control/contracts.ts` fournit :
+Les migrations additives `0039` et `0040` créent la persistance des missions, des tâches, des dépendances et des handoffs. Les services métier écrivent leurs événements dans l’Outbox.
 
-- `AGENT_REGISTRY`, dérivé sans doublon des huit définitions existantes;
-- schémas de skills et outils versionnés;
-- schémas de mission, tâche, handoff et plan;
-- contrôle team-scoped des plans et dépendances;
-- vérification déclarative `canUseTool`.
+Le dispatcher démarre désormais `missionWorkflow`, exporté depuis `temporal/workflows.ts`, avec l’activité `runMissionActivity`. Sans handler métier enregistré, l’activité bloque la mission et les tâches sans résultat. Le test Temporal couvre cet export et la propagation du résultat; PGlite couvre le refus team-scoped et l’idempotence du blocage. Les handlers agents, l’exécution des tentatives, la concurrence, la reprise, l’annulation et les transitions de handoff restent à implémenter avant d’afficher une mission comme exécutable.
 
-Aucune nouvelle table, aucun scheduler métier secondaire et aucun appel externe n’est introduit dans ce lot. Les missions ne sont donc pas encore persistées : cette décision évite de figer un schéma avant les tests de charge, d’idempotence et de reconnexion.
+Les schémas de `lib/control/contracts.ts` et les statuts de `lib/db/schema.ts` divergent. Leur alignement fait partie des critères d’acceptation de L12-3/L12-4.
 
-## Tests et critères de sortie
+## Interfaces et visualisations
 
-Le lot doit valider : huit entrées exactement, cohérence avec `AGENT_DEFINITIONS`, rejet des identifiants mal formés, rejet des fuites inter-équipes, rejet des dépendances inconnues ou cycliques immédiates, et contrôle des outils nécessitant une validation humaine.
+Le dépôt possède des pages CRM telles que `/dashboard/poste`, `/dashboard/graphe`, `/dashboard/analyse`, `/dashboard/automatisations/studio` et `/dashboard/systeme`. L’audit ne relève pas de registre exploitable de huit workspaces spécialisés. Le graphe mémoire est rendu en liste; le studio d’automatisations présente un SVG et une édition JSON. Ces vues ne constituent pas les systèmes interactifs de graphe, de workflow et d’observabilité attendus en L13.
 
-Benchmarks dédiés : non applicables à ce lot pur; les benchmarks L12 suivants mesureront p50/p95 de validation et de création, taille des plans, débit et mémoire. Aucun chiffre de performance de référence externe n’est repris comme benchmark Aumatly.
+Le benchmark de références réel, les captures d’interfaces et les recommandations de style/motion sont conservés hors dépôt dans `/home/ubuntu/aumatly-audit/VISUAL_REFERENCE_BENCHMARK.md`. La direction adaptée à Aumatly est un shell graphite dense, avec navigation latérale, espace métier central et inspecteur contextuel. Les animations doivent expliquer l’état et le mouvement des données, respecter la préférence de réduction de mouvement et offrir des vues liste/table en complément des graphes.
 
-## Risques résiduels
+## Ordre d’implémentation et critères de sortie
 
-La persistance, l’Outbox, les activités Temporal, l’API et l’interface de suivi restent à implémenter. `canUseTool` ne remplace pas les permissions métier ni la validation humaine réelle; il constitue seulement un premier contrat déclaratif. Les cycles de dépendances multi-nœuds seront contrôlés dans le service de planification avant persistance.
+1. La gate complète du durcissement runtime/gateway passe (code 0); ajouter une autorité d’approbation persistée et un exécuteur isolé réel avant d’autoriser des écritures.
+2. Raccorder les handlers métiers au workflow mission; implémenter et tester les tentatives, transitions, concurrence, pannes, reprises et annulations sur PGlite et Temporal.
+3. Créer le registre versionné des huit workspaces avec panneaux, outils, skills, visualisations, états et permissions propres à chaque métier.
+4. Construire les deux premiers workspaces complets — Rédaction et Tri — puis étendre les environnements documentaires, préparation, production, assistance et coordination.
+5. Construire les graphes interactifs à partir de données réelles, avec accès clavier, réduction de mouvement, performance mesurée et alternatives non-graphiques.
+6. Terminer par tests fonctionnels, d’isolation, de permissions, de concurrence, de reprise, de performance, Playwright et accessibilité.
+
+Les métriques doivent provenir de données observées ou d’une méthode de calcul explicite. Les appels externes, les e-mails réels, les paiements, les migrations de production et les déploiements restent hors des validations locales sans autorisation spécifique.

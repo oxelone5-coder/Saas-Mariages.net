@@ -41,6 +41,7 @@ function bridge(overrides: Partial<TemporalBridge> = {}) {
     signalLead: async (t, l, s) => { calls.push(`signal:${t}:${l}:${s}`); return `demande-${l}`; },
     validateDraft: async (t, l, c) => { calls.push(`valider:${t}:${l}:${c}`); return `demande-${l}`; },
     startMailbox: async (t, d) => { calls.push(`boite:${t}:${d}`); return `boite-gmail-${d}`; },
+    startMission: async (t, m) => { calls.push(`mission:${t}:${m}`); return `aumatly-mission-${t}-${m}`; },
   };
   return { calls, bridge: { ...ok, ...overrides } };
 }
@@ -140,6 +141,20 @@ test('dispatcher : Temporal joignable, indisponible, désactivé, événement ma
     const rows = await listOutboxEvents(database, { status: ['processed'] });
     assert.equal(rows.length, 3);
     assert.ok(rows.every((r) => r.outcome === 'temporal' && r.workflowId && r.lastError === null));
+  });
+
+  await t.test('mission créée : l’Outbox démarre le workflow de la même équipe et mission', async () => {
+    await reset();
+    const [mission] = await database.insert(schema.agentMissions).values({
+      teamId: teamA.id, title: 'Mission test', objective: 'Vérifier le routage', idempotencyKey: 'mission-dispatch-test',
+    }).returning();
+    await enqueueOutboxEvent(database, { teamId: teamA.id, eventType: 'mission.created', payload: { missionId: mission!.id } });
+    const fake = bridge();
+    const report = await dispatchOutbox({ database, bridge: fake.bridge, temporalEnabled: true, workerId: 'mission-test' });
+    assert.deepEqual({ claimed: report.claimed, processed: report.processed, failed: report.failed }, { claimed: 1, processed: 1, failed: 0 });
+    assert.deepEqual(fake.calls, [`mission:${teamA.id}:${mission!.id}`]);
+    const [row] = await listOutboxEvents(database, { status: ['processed'] });
+    assert.equal(row?.workflowId, `aumatly-mission-${teamA.id}-${mission!.id}`);
   });
 
   await t.test('Temporal indisponible : rien n’est perdu, l’essai est replanifié avec la raison', async () => {

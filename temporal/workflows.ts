@@ -51,4 +51,19 @@ export async function maintenanceWorkflow(): Promise<MaintenanceResult> {
   return maintenanceActivities.dailyMaintenanceActivity();
 }
 
+const missionActivities = proxyActivities<typeof activities>({
+  startToCloseTimeout: '2 minutes',
+  retry: { initialInterval: '5 seconds', backoffCoefficient: 2, maximumInterval: '1 minute', maximumAttempts: 5 },
+});
+
+export type MissionWorkflowResult = Awaited<ReturnType<typeof activities.runMissionActivity>>;
+
+/**
+ * Démarrage durable d’une mission. Tant qu’aucun handler métier n’est enregistré,
+ * l’activité persiste un état bloqué explicite au lieu de simuler l’exécution des agents.
+ */
+export async function missionWorkflow(teamId: number, missionId: number): Promise<MissionWorkflowResult> {
+  return missionActivities.runMissionActivity(teamId, missionId);
+}
+
 export { leadLifecycleWorkflow } from './lead-workflow';

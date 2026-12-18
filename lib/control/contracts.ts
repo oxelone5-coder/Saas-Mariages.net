@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AGENT_DEFINITIONS, type AgentDefinition, type AgentName } from './runner';
-import type { AutonomyLevel } from '../db/schema';
+import { AUTONOMY_LEVELS, type AutonomyLevel } from '../db/schema';
 
 export const AGENT_NAMES = Object.keys(AGENT_DEFINITIONS) as AgentName[];
 
@@ -146,7 +146,10 @@ export function canUseTool(agent: AgentName, toolKey: string, autonomy: Autonomy
   const entry = AGENT_REGISTRY.agents[agent];
   const tool = AGENT_REGISTRY.tools[toolKey];
   if (!entry || !tool || !entry.tools.includes(toolKey)) return false;
-  if (tool.requiresHumanApproval) return autonomy !== 'L0';
+  const requestedRank = AUTONOMY_LEVELS.indexOf(autonomy);
+  const ceilingRank = AUTONOMY_LEVELS.indexOf(entry.definition.maxAutonomy);
+  const effectiveAutonomy = AUTONOMY_LEVELS[Math.min(requestedRank, ceilingRank)];
+  if (tool.requiresHumanApproval) return effectiveAutonomy !== 'L0';
   return true;
 }
 

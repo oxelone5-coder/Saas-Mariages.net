@@ -777,3 +777,5 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   (outils d'Aumatly, consignes datées, sans les outils intégrés d'Open WebUI). Tests : fournisseurs, choix du modèle,
   écriture de `.env` sans rendre la clé, refus clairs, Ollama, PKCE, flux, trace, plafonds, arrêt, isolation ; essai
   de bout en bout avec un service compatible puis un modèle local d'essai.
+
+- 2026-12-18 — L12-3, premier raccordement Temporal fail-closed : workflow de mission exporté, activité enregistrée, identifiant stable; mission et tâches sont bloquées explicitement tant que les handlers métiers ne sont pas raccordés. Tests PGlite/Temporal et gate complète PASS (code 0). L’exécution effective des agents, les tentatives, la reprise et l’annulation restent à livrer.

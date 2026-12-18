@@ -213,11 +213,33 @@
 - Ajout de `agent_handoffs` dans la migration additive `0040_slimy_serpent_society.sql`.
 - `lib/missions/handoffs.ts` implémente délégation, acceptation, rejet et complétion avec contrôle team scope, idempotence, transitions autorisées et protection contre les courses concurrentes.
 - Les handoffs publient `mission.handoff_proposed` et `mission.handoff_changed`; le dispatcher les rattache au workflow de mission existant.
-- Typecheck : PASS. La gate complète de ce lot reste à exécuter avant commit/push.
+- Typecheck : PASS. La gate complète post-modifications a terminé avec le code 0; G3, G5, G6, G7 et G8 ont été exécutées.
 
 
 ## État après L12-5 — Tool Infrastructure — 2026-12-18
 - Ajout de `lib/control/tool-gateway.ts` : registre d’outils, validation Zod entrée/sortie, allowlist agent, sandbox obligatoire pour les écritures et erreurs codées.
 - La gateway réutilise `AgentRuntime.invokeTool` et `runAgent`; elle ne crée aucun chemin d’exécution parallèle.
 - Tests runtime ciblés : 5/5 PASS ; typecheck : PASS.
-- Gate complète encore en cours avant commit/push de L12-5. L12-6 à L12-10 restent à construire.
+- Gate complète post-modifications : code 0; G3, G5, G6, G7 et G8 exécutées. L12-6 à L12-10 restent à construire.
+
+
+## Reprise audit L12/L13 — 18 décembre 2026
+
+- L’état distant observé au départ était `aumatly/transform-v4` à `4dc0097`, `main` à `f336daf`, divergence `0 6`. Aucun upstream ni modification distante n’a été utilisé.
+- Le travail de cette reprise est isolé dans la branche locale `agents/aumatly-l12-mission-temporal-2026-12-18`, créée depuis le HEAD vérifié. Le remote de cette copie est un chemin local de travail; aucun commit ni push n’a été effectué.
+- La gate complète `npm run gates` après les corrections et le workflow mission s’est terminée avec le code de sortie 0. Les gates exécutables sont vertes; G3, G5, G6, G7 et G8 ont été exécutées. La recette manuelle reste distincte.
+- Durcissement local de L12-2/L12-5 : contexte chargé après admission, contexte lié au run, plafond codé appliqué à la découverte des outils, approbation vérifiée par une autorité injectée et refus des écritures sans exécuteur isolé.
+- Validations après correction : `npm run typecheck` PASS et `tests/control-runtime.test.ts` PASS, 7/7.
+- Le dépôt ne fournit pas encore d’autorité d’approbation ou d’exécuteur isolé de production; le runtime et la gateway n’ont pas de caller métier de production repéré. Les tests utilisent des doubles et ne prouvent pas l’isolation effective.
+- Progression L12-3/L12-4 : `missionWorkflow` est maintenant exporté et enregistré avec `runMissionActivity`. L’activité PGlite bloque explicitement les tâches faute de handler métier, sans produire de succès artificiel. Les tests Temporal couvrent l’export et le résultat d’activité (7 tests au total); PGlite vérifie le blocage, l’isolation d’équipe et l’idempotence.
+- L13 reste à construire : aucun registre exploitable des huit workspaces; les graphes observés sont une liste mémoire et un SVG d’automatisation édité en JSON. Référence visuelle et benchmark : `/home/ubuntu/aumatly-audit/VISUAL_REFERENCE_BENCHMARK.md`.
+- Limites restantes : aucun handler métier des huit agents n’est raccordé; les tâches demeurent bloquées. Les tentatives, reprise, annulation et transitions de concurrence ne sont pas implémentées ni validées. Ne présenter ni l’exécution des agents ni les workspaces comme opérationnels. Aucun commit ni push n’a été réalisé; `upstream` n’a pas été touché.
+
+
+## État après raccordement Temporal fail-closed des missions — 2026-12-18
+- Branche conforme aux consignes : `agents/aumatly-l12-mission-temporal-2026-12-18`, créée depuis le HEAD audité, avec les modifications non commitées conservées.
+- `missionWorkflow` est exporté; le worker fournit `runMissionActivity`; l’identifiant de workflow est centralisé.
+- Sans handler métier de production, `blockMissionWithoutTaskHandlers` place mission et tâches pending/ready en `blocked`; aucun résultat ni succès agentique n’est fabriqué.
+- Tests ciblés : TypeScript PASS; PGlite Mission Engine 3/3; Outbox 16/16; Temporal mission 1/1.
+- `npm run gates` : code 0; gates exécutables vertes; G3, G5, G6, G7 et G8 exécutées; recette manuelle séparée.
+- Restent à faire avant exécution réelle : handlers métiers, tentatives, reprise, annulation, transitions concurrentes, tests de handoff et alignement des contrats/statuts. Aucun commit ou push.

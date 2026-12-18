@@ -88,6 +88,10 @@ export type LlmUsage = {
 
 export type RunContext = {
   runId: number;
+  teamId: number;
+  agent: AgentName;
+  missionId?: string;
+  taskId?: string;
   policy: Policy;
   /** Appel au modèle, chronométré et compté. `usage` lit la consommation dans le résultat. */
   llm<T>(name: string, input: unknown, call: () => Promise<T>, usage: (result: T) => LlmUsage | null): Promise<T>;
@@ -146,6 +150,8 @@ export async function runAgent<T>(
     teamId: number;
     trigger: string;
     idempotencyKey: string;
+    missionId?: string;
+    taskId?: string;
     entity?: { type: string; id: number };
     summarize?: (value: T) => Record<string, unknown>;
     now?: Date;
@@ -184,6 +190,10 @@ export async function runAgent<T>(
 
   const ctx: RunContext = {
     runId,
+    teamId: args.teamId,
+    agent: args.agent,
+    missionId: args.missionId,
+    taskId: args.taskId,
     policy: policyFor(definition, agent.profile),
     async llm(name, input, call, usageOf) {
       const started = Date.now();

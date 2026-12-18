@@ -2,6 +2,7 @@
 export const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE || 'aumatly';
 export const mailboxWorkflowId = (destinationId: number) => `boite-gmail-${destinationId}`;
 export const leadWorkflowId = (leadId: number) => `demande-${leadId}`;
+export const missionWorkflowId = (teamId: number, missionId: number) => `aumatly-mission-${teamId}-${missionId}`;
 
 export type MailboxSyncResult = {
   status: 'operationnelle' | 'a_reconnecter' | 'erreur' | 'non_connecte';

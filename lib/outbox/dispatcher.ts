@@ -74,10 +74,10 @@ export function defaultTemporalBridge(): TemporalBridge {
       const { temporalClient } = await import('@/lib/workflows/client');
       const client = await temporalClient();
       if (!client) return null;
-      const { TASK_QUEUE } = await import('@/temporal/shared');
+      const { TASK_QUEUE, missionWorkflowId } = await import('@/temporal/shared');
       const handle = await client.workflow.start('missionWorkflow', {
         taskQueue: TASK_QUEUE,
-        workflowId: `aumatly-mission-${teamId}-${missionId}`,
+        workflowId: missionWorkflowId(teamId, missionId),
         args: [teamId, missionId],
         workflowIdConflictPolicy: 'USE_EXISTING',
       });

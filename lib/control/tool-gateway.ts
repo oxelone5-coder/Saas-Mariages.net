@@ -6,13 +6,16 @@ import { canUseTool, type ToolDefinition } from './contracts';
 export type GatewayTool<I = unknown, O = unknown> = RuntimeTool & {
   input: z.ZodType<I>;
   output?: z.ZodType<O>;
-  /** Une écriture/externalité doit rester dans le sandbox avant toute approbation humaine. */
-  sandboxed?: boolean;
+};
+
+/** L’intégrateur doit fournir une isolation effective; ce contrat n’en implémente pas une. */
+export type ToolIsolationExecutor = {
+  execute<T>(scope: { teamId: number; agent: AgentName; toolKey: string }, operation: () => Promise<T>): Promise<T>;
 };
 
 export type ToolGatewayOptions = {
   tools: readonly GatewayTool[];
-  requireSandboxForWrites?: boolean;
+  isolationExecutor?: ToolIsolationExecutor;
 };
 
 export class ToolGatewayError extends Error {
@@ -23,11 +26,11 @@ export class ToolGatewayError extends Error {
 
 export class ToolGateway {
   private readonly tools: Map<string, GatewayTool>;
-  private readonly requireSandboxForWrites: boolean;
+  private readonly isolationExecutor?: ToolIsolationExecutor;
 
   constructor(options: ToolGatewayOptions) {
     this.tools = new Map(options.tools.map((tool) => [tool.definition.key, tool]));
-    this.requireSandboxForWrites = options.requireSandboxForWrites ?? true;
+    this.isolationExecutor = options.isolationExecutor;
     for (const tool of options.tools) {
       if (tool.definition.key !== toolDefinition(tool.definition.key).key) throw new ToolGatewayError('TOOL_REGISTRY_MISMATCH', tool.definition.key);
     }
@@ -53,11 +56,14 @@ export class ToolGateway {
     if (!parsed.success) {
       throw new ToolGatewayError('TOOL_INPUT_INVALID', parsed.error.issues.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; '));
     }
-    if (this.requireSandboxForWrites && !tool.definition.readOnly && tool.sandboxed !== true) {
-      await run.guard('tool-sandbox', [{ ruleId: 'tool.sandbox_required', severity: 'block', message: `Outil non sandboxé : ${toolKey}` }], 'blocked');
-      throw new ToolGatewayError('TOOL_SANDBOX_REQUIRED', toolKey);
+    if (!tool.definition.readOnly && !this.isolationExecutor) {
+      await run.guard('tool-isolation', [{ ruleId: 'tool.isolation_required', severity: 'block', message: `Outil d’écriture sans exécuteur isolé : ${toolKey}` }], 'blocked');
+      throw new ToolGatewayError('TOOL_ISOLATION_REQUIRED', toolKey);
     }
-    const result = await runtime.invokeTool(context, toolKey, parsed.data, run);
+    const operation = () => runtime.invokeTool(context, toolKey, parsed.data, run);
+    const result = !tool.definition.readOnly
+      ? await this.isolationExecutor!.execute({ teamId: context.teamId, agent: context.agent, toolKey }, operation)
+      : await operation();
     if (tool.output) {
       const checked = tool.output.safeParse(result);
       if (!checked.success) throw new ToolGatewayError('TOOL_OUTPUT_INVALID', toolKey);

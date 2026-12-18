@@ -1,32 +1,34 @@
 # L12-2 — Agent Runtime commun
 
-## Statut
+## État du lot
 
-Implémentation livrée sur `aumatly/transform-v4`. Le runtime ne remplace pas `runAgent` : il l’enveloppe pour fournir un environnement commun aux huit agents tout en conservant leur identité, leur liste de skills et leurs outils autorisés.
+`AgentRuntime` existe dans `lib/control/runtime.ts` et appelle toujours `runAgent`. Le travail de cette session durcit ses frontières dans une branche locale dédiée. Le runtime et la gateway ne sont pas encore raccordés à des handlers de production : leurs usages repérés sont les tests.
 
-## Fonctionnalités
+## Comportements validés
 
-- découverte des skills et outils déclarés pour un agent précis ;
-- chargement d’un contexte team-scoped avec mission, tâche, objectif, entrée et mémoire ;
-- injection d’un chargeur mémoire compatible avec `buildMemoryContext`, sans accès DB imposé au runtime ;
-- exécution réelle de handlers de skills injectés ;
-- exécution réelle de handlers d’outils injectés ;
-- refus d’un outil absent, interdit, ou nécessitant une validation humaine non fournie ;
-- passage obligatoire par `runAgent` pour budgets, idempotence, garde-fous, escalades et traces ;
-- conservation de l’agent d’origine : `redaction`, `production`, `assistant`, etc. ne partagent pas automatiquement les skills spécialisés.
+- Les skills et outils déclarés sont découverts par agent. Les outils sont bornés par l’autonomie maximale codée pour l’agent.
+- Le runtime prépare le contexte mémoire uniquement après que `runAgent` a admis et créé une exécution. Une admission refusée ne déclenche donc pas le chargeur mémoire.
+- Le `RunContext` porte maintenant l’équipe, l’agent, la mission et la tâche. `invokeTool` refuse un contexte dont ces identités diffèrent de celles du run.
+- Une approbation est un identifiant opaque, pas le nom d’un outil. L’exécution exige un `approvalVerifier` fourni par une autorité de confiance. La requête de vérification inclut l’identifiant du run, l’équipe, l’agent, la mission, la tâche, l’outil et le payload.
+- En l’absence de vérificateur configuré, un outil qui exige une approbation est refusé.
+- Les plafonds, le kill switch, l’idempotence, les budgets et les traces restent ceux de `runAgent`.
 
-## Architecture
+## Limites de sécurité
 
-`AgentRuntime` est volontairement sans dépendance serveur. Les services Aumatly fournissent les implémentations concrètes : mémoire, outils portail, connecteurs et approbations. Cette séparation permet de tester le chargement et les permissions sans réseau, fournisseur ou PostgreSQL.
+Le dépôt ne fournit pas encore d’implémentation de production pour `approvalVerifier` ni pour `ToolIsolationExecutor`. Par défaut, la gateway bloque toute écriture si aucun exécuteur isolé n’est fourni. Le contrat d’interface ne prouve pas à lui seul qu’un intégrateur isole réellement l’opération.
 
-Le runtime ne prend aucune décision d’autonomie supérieure au runner. La découverte accepte un plafond pour filtrer les outils; l’exécution revalide l’autonomie effective et l’approbation humaine. Les outils futurs devront appeler leurs services team-scoped et publier leurs mutations via les services métier/Outbox existants.
+La validation du schéma de sortie reste postérieure à l’exécution du handler. Un outil à effet de bord doit donc ajouter une préparation transactionnelle et valider le résultat avant son commit. Aucun outil agentique métier n’est actuellement raccordé à la gateway.
 
-## Fichiers
+## Fichiers et validations
 
-- `lib/control/runtime.ts` : runtime commun, contexte, discovery, invocation et exécution via `runAgent`.
-- `tests/control-runtime.test.ts` : discovery par agent, mémoire team-scoped, refus d’approbation et versionnement des skills.
-- `docs/implementation/12-l12-2-agent-runtime.md` : décision et limites.
+- `lib/control/runtime.ts` : découverte, contexte, invocation et délégation à `runAgent`.
+- `lib/control/runner.ts` : identité du run exposée au callback.
+- `lib/control/contracts.ts` : registre et borne d’autonomie.
+- `lib/control/tool-gateway.ts` : validation Zod et isolation fail-closed des écritures.
+- `tests/control-runtime.test.ts` : mémoire après admission, contexte inter-équipe, approbation non usurpable sans autorité et refus sans isolation.
 
-## Limites assumées
+Les changements passent `npm run typecheck`, les 7 tests runtime ciblés et `npm run gates` (code 0; G3, G5, G6, G7 et G8 exécutées). Les tests unitaires ne démontrent pas l’isolation d’un exécuteur réel.
 
-La persistance des missions et tâches n’est pas encore introduite : elle appartient à L12-3. Le runtime ne crée pas de scheduler, ne lance pas de processus isolé et ne contourne pas la gateway d’outils. Les handlers métier réels seront raccordés dans L12-5 après définition des permissions, sandbox et validations humaines.
+## Suite requise
+
+Raccorder les outils métier spécialisés à une autorité d’approbation persistée et à un exécuteur isolé effectif. Avant toute opération externe, introduire une étape de préparation ou un commit transactionnel. Ne pas annoncer ces capacités comme disponibles avant leurs tests d’intégration et de permission.

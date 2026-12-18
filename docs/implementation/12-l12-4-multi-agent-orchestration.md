@@ -1,9 +1,15 @@
 # L12-4 — Multi-Agent Orchestration
 
-L12-4 ajoute la collaboration durable entre agents au-dessus du Mission Engine. La table `agent_handoffs` est team-scoped, rattachée à une mission et à une tâche persistantes, et porte l’agent source, l’agent cible, le but, un payload borné et une clé d’idempotence.
+## État réel
 
-`proposeHandoff` vérifie que mission et tâche appartiennent à la même équipe, déduplique les demandes identiques et publie `mission.handoff_proposed` dans la transaction. `changeHandoffStatus` impose les transitions `proposed → accepted/rejected → completed`, protège la mise à jour contre une course concurrente et publie `mission.handoff_changed`.
+La table `agent_handoffs` et `lib/missions/handoffs.ts` implémentent les transferts persistés entre agents. Les opérations vérifient l’équipe, la mission et la tâche. Elles appliquent une clé d’idempotence, imposent des transitions bornées et publient leurs événements dans l’Outbox transactionnelle.
 
-Le dispatcher réutilise le workflow de mission existant pour les événements de handoff : il n’existe pas de chatbot parallèle ni de scheduler secondaire. Les identités fonctionnelles des huit agents restent celles du registre L12-1 et l’exécution conserve le runtime commun L12-2.
+Le dispatcher démarre maintenant le workflow `missionWorkflow`, qui appelle `runMissionActivity`. Les données de handoff restent persistées, mais aucun handler ne relie encore les tâches ni les handoffs au runtime commun ou aux capacités métiers des huit agents. En l’absence de handler, l’activité bloque explicitement les tâches.
 
-Validation intermédiaire : `npm run typecheck` PASS et migration Drizzle `0040_slimy_serpent_society.sql` générée. Le lot attend encore la gate complète avant son commit définitif.
+## Critères restants
+
+L’implémentation doit enregistrer un workflow déterministe et des activités idempotentes. Elle doit traiter l’acceptation, le rejet, la complétion, les erreurs et les annulations, sans marquer une tâche réussie sans résultat réel. L’isolation inter-équipes, la concurrence et la reprise doivent être couvertes par des tests PGlite et Temporal.
+
+## Preuves
+
+La migration additive `0040_slimy_serpent_society.sql` et les transitions de handoff sont présentes. Un test Temporal vérifie maintenant l’exécution de `missionWorkflow`; la gate complète termine avec code 0. Les tests d’acceptation/rejet/complétion du handoff, reprise, annulation, arbitrage et exécution métier restent à ajouter.

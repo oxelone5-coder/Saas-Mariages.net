@@ -45,6 +45,18 @@ test('le contexte mémoire est chargé avec le team scope et la tâche', async (
   assert.equal(context.memory.tokens, 12);
 });
 
+test('le runtime ne charge pas la mémoire avant une admission rejetée', async () => {
+  let loaded = false;
+  const runtime = new AgentRuntime({
+    store: store(),
+    env: { AGENTS_DISABLED: 'true' },
+    memory: async () => { loaded = true; return { entries: [], sources: [], warnings: [], tokens: 0 }; },
+  });
+  const result = await runtime.run({ agent: 'production', teamId: 42, trigger: 'test', idempotencyKey: 'runtime-disabled-1', objective: 'Préparer' }, async () => 'unexpected');
+  assert.deepEqual(result, { status: 'blocked', reason: 'disabled' });
+  assert.equal(loaded, false);
+});
+
 test('un outil soumis à validation humaine ne s’exécute pas sans approbation', async () => {
   let called = false;
   const runtime = new AgentRuntime({
@@ -52,12 +64,24 @@ test('un outil soumis à validation humaine ne s’exécute pas sans approbation
     tools: [{ definition: toolDefinition('human-approval'), execute: async () => { called = true; return 'ok'; } }],
   });
   const context = await runtime.createContext({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'runtime-tool-1', objective: 'Valider' });
-  const run = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'runtime-tool-2', objective: 'Valider' }, async (_context, execution) => {
+  const run = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'runtime-tool-2', objective: 'Valider', approvals: ['human-approval'] }, async (_context, execution) => {
     await assert.rejects(() => runtime.invokeTool(context, 'human-approval', {}, execution), /HUMAN_APPROVAL_REQUIRED/);
     return 'blocked';
   });
   assert.equal(run.status, 'succeeded');
   assert.equal(called, false);
+});
+
+test('un contexte ne peut pas être réutilisé hors de son team scope', async () => {
+  const runtime = new AgentRuntime({
+    store: store(),
+    tools: [{ definition: toolDefinition('team-context-read'), execute: async () => ({}) }],
+  });
+  const result = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'runtime-scope-1', objective: 'Lire' }, async (context, run) => {
+    await assert.rejects(() => runtime.invokeTool({ ...context, teamId: 43 }, 'team-context-read', {}, run), /RUNTIME_CONTEXT_SCOPE_MISMATCH/);
+    return 'blocked';
+  });
+  assert.equal(result.status, 'succeeded');
 });
 
 test('les skills absents du registre sont refusés et un skill existant est versionné', () => {
@@ -70,18 +94,36 @@ test('la Tool Gateway valide les entrées et conserve l’approbation humaine', 
     definition: toolDefinition('human-approval'),
     input: z.object({ value: z.string().min(1) }),
     output: z.object({ accepted: z.boolean() }),
-    sandboxed: true,
     execute: async (_context, input) => ({ accepted: (input as { value: string }).value === 'ok' }),
   });
-  const runtime = new AgentRuntime({ store: store(), tools: [gatewayTool] });
-  const gateway = new ToolGateway({ tools: [gatewayTool] });
-  const context = await runtime.createContext({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-context', objective: 'Valider', approvals: ['human-approval'] });
-  const result = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-run', objective: 'Valider', approvals: ['human-approval'] }, async (_context, run) => (
-    gateway.invoke(runtime, context, 'human-approval', { value: 'ok' }, run)
+  const runtime = new AgentRuntime({
+    store: store(),
+    tools: [gatewayTool],
+    approvalVerifier: async ({ approvalId, runId, teamId, agent, toolKey, payload }) => (
+      approvalId === 'approval-1' && teamId === 42 && agent === 'redaction' && toolKey === 'human-approval' &&
+      runId > 0 &&
+      (payload as { value?: string }).value === 'ok'
+    ),
+  });
+  let isolationCalls = 0;
+  const isolatedGateway = new ToolGateway({
+    tools: [gatewayTool],
+    isolationExecutor: { async execute(_scope, operation) { isolationCalls += 1; return operation(); } },
+  });
+  const unisolatedGateway = new ToolGateway({ tools: [gatewayTool] });
+  const blocked = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-unisolated', objective: 'Valider', approvals: ['approval-1'] }, async (context, run) => (
+    unisolatedGateway.invoke(runtime, context, 'human-approval', { value: 'ok' }, run)
+  ));
+  assert.equal(blocked.status, 'failed');
+  if (blocked.status === 'failed') assert.match(blocked.error, /TOOL_ISOLATION_REQUIRED/);
+
+  const result = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-run', objective: 'Valider', approvals: ['approval-1'] }, async (context, run) => (
+    isolatedGateway.invoke(runtime, context, 'human-approval', { value: 'ok' }, run)
   ));
   assert.equal(result.status, 'succeeded', result.status === 'failed' ? result.error : undefined);
   if (result.status === 'succeeded') assert.deepEqual(result.value, { accepted: true });
-  const invalid = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-invalid', objective: 'Valider', approvals: ['human-approval'] }, async (_context, run) => gateway.invoke(runtime, context, 'human-approval', {}, run));
+  assert.equal(isolationCalls, 1);
+  const invalid = await runtime.run({ agent: 'redaction', teamId: 42, trigger: 'test', idempotencyKey: 'gateway-invalid', objective: 'Valider', approvals: ['approval-1'] }, async (context, run) => isolatedGateway.invoke(runtime, context, 'human-approval', {}, run));
   assert.equal(invalid.status, 'failed');
   if (invalid.status === 'failed') assert.match(invalid.error, /TOOL_INPUT_INVALID/);
 });
