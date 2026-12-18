@@ -103,6 +103,8 @@ export const AGENT_WORKSPACES = {
     capabilities: ['Recherche dans la bibliothèque', 'Ouverture et relations d’un élément', 'Comparaison et chiffres sourcés'],
     actions: [
       { label: 'Parcourir les fichiers', href: '/dashboard/fichiers', purpose: 'Ouvrir le module Fichiers d’Aumatly.' },
+      { label: 'Ouvrir la mémoire', href: '/dashboard/memoire', purpose: 'Consulter les connaissances métier, leur provenance et leur confiance.' },
+      { label: 'Voir le graphe mémoire', href: '/dashboard/graphe', purpose: 'Explorer les relations entre connaissances et objets métier.' },
       { label: 'Configurer le modèle', href: '/dashboard/parametres/ia', purpose: 'Relier ou vérifier le modèle utilisé par l’assistant.' },
     ],
   },

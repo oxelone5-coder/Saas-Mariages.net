@@ -5,6 +5,7 @@ import { Bot, ClipboardList, FileText, FolderOpen, LifeBuoy, Mail, MessageSquare
 import type { LucideIcon } from 'lucide-react';
 import { AGENT_DEFINITIONS, type AgentName } from '@/lib/control/runner';
 import { AGENT_WORKSPACES } from '@/lib/agents/workspaces';
+import { AgentWorkspacePreview } from '@/components/app/agent-workspace-preview';
 import { db } from '@/lib/db/drizzle';
 import { agentRuns, agents } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
@@ -105,6 +106,7 @@ export default async function AgentsPage() {
                 </div>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-4">
+                <AgentWorkspacePreview name={name} />
                 <div>
                   <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">Périmètre</h3>
                   <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm">
