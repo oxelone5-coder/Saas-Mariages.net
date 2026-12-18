@@ -171,3 +171,13 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Après fusion `b6ae62b`, `npm run e2e` : 49 tests PASS sur 50, 1 test ignoré volontairement (duplication du scénario multi-appareils téléphone ; scénario exécuté avec succès dans le projet ordinateur avec second contexte téléphone).
 - `main` local et `origin/main` sont alignés sur `b6ae62b`; `aumatly/transform-v3` et son remote sont alignés sur `d0f08dc`; l’arbre de travail est propre.
 - La gate G0-G8, la suite `npm test`, le typecheck, le build inclus dans la gate et la recette E2E sont validés. Les vérifications externes listées dans les runbooks restent volontairement non réalisées sans accès production ni autorisation de déploiement.
+
+## Lot L12-1 — registry et contrats agentiques
+- Branche : `aumatly/transform-v4`, depuis `main` validée.
+- Audit : les huit agents (`redaction`, `tri`, `tri-drive`, `compte_rendu`, `mise_en_place`, `production`, `assistance`, `assistant`) partagent déjà `runAgent`; aucune seconde implémentation de runtime n’a été créée.
+- Ajouts : `lib/control/contracts.ts`, `docs/architecture/03-l12-agent-platform.md`, `tests/control-contracts.test.ts`.
+- Contrats : skills/outils versionnés, permissions déclaratives, mission/tâche/handoff team-scoped, idempotency-key obligatoire et validation des dépendances.
+- Décision : lot sans migration pour ne pas figer prématurément la persistance; PostgreSQL reste la source de vérité, Temporal restera l’orchestrateur durable.
+- Validation : tests ciblés 5/5 PASS; `npm run typecheck` PASS; `npm test` PASS (298 applicatifs, 1 ignoré explicite, 41 connecteur).
+- Effets externes : aucun fournisseur, e-mail, paiement ou déploiement déclenché.
+- Retour arrière : revert du commit du lot; les fondations L10/L11 et les tables de contrôle existantes restent inchangées.

@@ -182,3 +182,11 @@
 - Recette finale `npm run e2e` sur `main` : 49 PASS, 1 ignoré volontairement, aucun échec.
 - Les deux branches et leurs références distantes sont alignées ; arbre local propre.
 - L11 externe reste explicitement séparé : secrets réels, fournisseurs, Temporal distant, Stripe test, restauration réelle, charge et déploiement nécessitent un environnement autorisé et ne sont pas prétendus réalisés.
+
+## État après L12-1 — registre et contrats agentiques — 2026-12-18
+- Branche de travail : `aumatly/transform-v4`, créée depuis `main` propre et alignée sur `origin/main`.
+- Audit formalisé dans `docs/architecture/03-l12-agent-platform.md` : les huit agents existants restent fondés sur `runAgent`, `ControlStore`, les profils, budgets, escalades, idempotence et kill switches.
+- Ajout de `lib/control/contracts.ts` : registry dérivé de `AGENT_DEFINITIONS`, skills et outils versionnés, contrats Zod de missions/tâches/handoffs/plans et contrôles de team scope/dépendances.
+- Aucun doublon d’agent, aucune migration et aucun scheduler secondaire introduits. La persistance durable des missions est volontairement reportée après validation du schéma et des benchmarks.
+- Tests L12 ciblés : 5/5 PASS. Typecheck : PASS. Suite officielle : 298 tests applicatifs PASS, 1 ignoré explicite, 41 tests connecteur PASS.
+- Prochaine étape : revue du contrat puis lot L12-2 avec persistance additive, Outbox transactionnelle et activité Temporal, sans accès direct à PostgreSQL depuis les workflows.
