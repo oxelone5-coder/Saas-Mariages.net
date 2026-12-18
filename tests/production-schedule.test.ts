@@ -44,6 +44,11 @@ test('placée au plus tard avant l’événement, sans chevaucher les autres tâ
   assert.deepEqual([local(third.start), local(third.end)], ['2026-11-13 16:30', '2026-11-14 08:30']);
 });
 
+test('durée courte : préfère un créneau continu plutôt que de traverser la nuit', () => {
+  const placed = planBackward({ minutes: 180, deadline: paris('2026-12-23', '09:00'), now: paris('2026-12-18', '09:00'), busy: [], preferContinuous: true });
+  assert.deepEqual([local(placed.start), local(placed.end), placed.end.getTime() - placed.start.getTime()], ['2026-12-22 16:00', '2026-12-22 19:00', 180 * 60_000]);
+});
+
 test('pas assez de temps avant l’échéance : au plus tôt, et signalée en retard', () => {
   const now = paris('2026-11-13', '17:00');
   const placed = planBackward({ minutes: 6 * 60, deadline: defaultDeadline('2026-11-14'), now, busy: [] });

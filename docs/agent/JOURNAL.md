@@ -153,3 +153,16 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ## Lot runbooks L11
 - Ajout de `RESTE_A_FAIRE_MANUEL.md` et `NON_VERIFIE.md` avec séparation entre preuves locales et vérifications externes.
 - Les limites production, secrets, fournisseurs, Temporal distant, Stripe, Google et charge sont explicitement documentées.
+
+## Lot contrat graphe automatisation
+- Extraction du contrat de graphe dans `lib/automations/graph.ts`, indépendant des actions serveur.
+- Ajout de trois tests unitaires : graphe minimal, déclencheur et fin obligatoires, identifiants et liaisons valides.
+- Validation ciblée : typecheck et 13 tests PASS.
+
+## Lot correctif planning — durée courte et gate G1
+- La gate complète après `3e0242c` a détecté une régression réelle dans `tests/production-edit.server.ts` : 180 minutes produisaient un créneau de 15 heures calendaires (`54 000 000 ms`) en agrégeant le soir et le lendemain matin.
+- Correction : le planificateur expose `preferContinuous`; les créations et modifications explicites de durée privilégient un créneau continu dans une même journée, tandis que le contrat historique multi-journées reste inchangé pour les placements génériques et les tâches longues.
+- Couverture ajoutée dans `tests/production-schedule.test.ts` ; test ciblé : 8/8 PASS ; typecheck : PASS.
+- Suite officielle `npm test` après correction : 298 tests applicatifs PASS, 1 ignoré volontairement, puis 41 tests connecteur PASS, 0 échec.
+- Aucun fournisseur externe, e-mail réel, paiement ou déploiement déclenché.
+- Prochaine étape : `npm run gates` complet, puis commit/push et intégration contrôlée dans `main` si toutes les gates restent vertes.

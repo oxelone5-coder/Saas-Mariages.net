@@ -138,7 +138,7 @@ export async function createTask(actor: Actor, input: TaskInput) {
   const quote = await validateQuote(actor.teamId, data.quoteId, lead?.id ?? null);
   const deadline = deadlineFor(data.deadlineAt, lead);
   const placement = data.durationMinutes
-    ? planBackward({ minutes: data.durationMinutes, deadline, now: new Date(), busy: await busyOf(actor.teamId, data.assigneeId ?? null, null) })
+    ? planBackward({ minutes: data.durationMinutes, deadline, now: new Date(), busy: await busyOf(actor.teamId, data.assigneeId ?? null, null), preferContinuous: true })
     : null;
   const [task] = await db.insert(workTasks).values({
     teamId: actor.teamId, title: data.title, description: data.description || null, kind: 'production',
@@ -309,7 +309,7 @@ export async function updateTask(actor: Actor, taskId: number, input: TaskUpdate
     const deadline = deadlineChanged ? data.deadlineAt ?? null : task.deadlineAt;
     const assigneeId = assigneeChanged ? data.assigneeId ?? null : task.assigneeId;
     const minutes = durationChanged ? data.durationMinutes ?? null : assigneeChanged ? null : task.durationMinutes;
-    const placement = minutes ? planBackward({ minutes, deadline, now: new Date(), busy: await busyOf(actor.teamId, assigneeId, task.id) }) : null;
+    const placement = minutes ? planBackward({ minutes, deadline, now: new Date(), busy: await busyOf(actor.teamId, assigneeId, task.id), preferContinuous: true }) : null;
     Object.assign(patch, {
       deadlineAt: deadline, dueDate: deadline ? deadline.toISOString().slice(0, 10) : null, assigneeId, durationMinutes: minutes,
       scheduledStart: placement?.start ?? null, scheduledEnd: placement?.end ?? null,
