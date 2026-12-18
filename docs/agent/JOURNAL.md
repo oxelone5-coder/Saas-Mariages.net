@@ -153,3 +153,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 ## Lot runbooks L11
 - Ajout de `RESTE_A_FAIRE_MANUEL.md` et `NON_VERIFIE.md` avec séparation entre preuves locales et vérifications externes.
 - Les limites production, secrets, fournisseurs, Temporal distant, Stripe, Google et charge sont explicitement documentées.
+
+## Lot contrat graphe automatisation
+- Extraction du contrat de graphe dans `lib/automations/graph.ts`, indépendant des actions serveur.
+- Ajout de trois tests unitaires : graphe minimal, déclencheur et fin obligatoires, identifiants et liaisons valides.
+- Validation ciblée : typecheck et 13 tests PASS.

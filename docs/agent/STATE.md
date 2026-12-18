@@ -164,3 +164,8 @@
 - Les éléments manuels et non vérifiables localement sont maintenant documentés dans deux fichiers dédiés.
 - Aucun service externe ni déploiement n’a été déclenché ; les preuves locales restent les gates, tests et recette Playwright.
 - Prochaine étape : gate finale et audit de branche avant la clôture réelle de L11.
+
+## Contrat graphe testé
+- La validation des graphes du studio est partagée entre l’interface serveur et un module déterministe testé.
+- Les erreurs de structure sont détectées avant écriture en base.
+- Prochaine étape : gate complète, intégration main et audit final de livraison.
