@@ -178,3 +178,10 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Un tag `backup/pre-transform` préexistant pointait déjà vers une révision différente; conservé intact. Tag de sauvegarde local `backup/pre-transform-20261218` ajouté à `f336daf`.
 - `POSTGRES_URL` absent; aucun service externe appelé. GitHub CLI authentifié `oxelone5-coder`; seule l’URL du fork utilisateur est configurée comme `origin`.
 - Branche locale `aumatly/transform` créée depuis la révision sauvegardée. Audit du contenu et des fonctionnalités d’agents non commencé au moment de cette entrée.
+
+## Checkpoint GitHub — 2026-12-18 09:57 CET
+- À la demande de l’utilisateur, les changements sont publiés directement sur la branche GitHub `aumatly/transform`, sans toucher à `main` et sans déploiement. Premier checkpoint : `d3db67d docs: record verified L11 resume checkpoint`.
+- Vérification des refs distantes : `main=f336daf`; `transform-v3=d0f08dc` est déjà dans l’ascendance de l’intégration `main`; `transform-v2=60d721e` est historique. `2026-12-17-tenant-security=980cc03` diverge avec 8 commits spécifiques et reste à examiner; aucun changement de cette branche n’est appliqué.
+- Prévol L0 de cette reprise : ni `npm ci`, ni tests, ni typecheck, build, gates, E2E ou évaluations n’ont été exécutés. L’évaluateur `evals/run.ts` appelle un modèle réel s’il est configuré et écrit les brouillons dans `evals/resultats/dernier.json`; son exécution attend l’inspection de la configuration sans lire de secrets.
+- `scripts/gates.mjs` crée `.data`, puis lance `npm ci`, typecheck, suite de tests, build, génération de migration sous `.data`, tests ciblés mémoire/outbox/e-mail/flags et tests Temporal. Il écrit le résultat JSON sous `.data/gates.json`; aucune API fournisseur n’est explicitement appelée par ce script.
+- Audit en lecture seule des 8 agents métier et 21 profils Paperclip en cours. Alerte à vérifier : la persistance des étapes pourrait contenir prompts, e-mails ou sorties personnelles tronqués, mais non expurgés.
