@@ -1,30 +1,44 @@
 import type { Metadata } from 'next';
-import { eq } from 'drizzle-orm';
+import Link from 'next/link';
+import { desc, eq } from 'drizzle-orm';
+import { ArrowLeft, CircleDot, Filter, GitBranch, Network, Search, SlidersHorizontal, Waypoints } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { AgentConsoleShell, ConsoleLegend, ConsolePanel } from '@/components/app/agent-console-shell';
 import { PageHeader } from '@/components/app/page-header';
 import { db } from '@/lib/db/drizzle';
-import { memoryRelations } from '@/lib/db/schema';
+import { memoryEntries, memoryRelations } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 
-export const metadata: Metadata = { title: 'Graphe mémoire' };
+export const metadata: Metadata = { title: 'Explorateur du graphe mémoire' };
 export const dynamic = 'force-dynamic';
+
+const relationLabels: Record<string, string> = { about: 'À propos de', derived_from: 'Dérivée de', supports: 'Étaye', contradicts: 'Contredit', supersedes: 'Remplace', duplicate_of: 'Doublon de', merged_into: 'Fusionnée dans', relates_to: 'Reliée à', owns: 'Possède', for_date: 'Pour la date', mentions: 'Mentionne' };
+const nodeLabels: Record<string, string> = { memory: 'Mémoire', lead: 'Prospect', quote: 'Devis', task: 'Tâche', drive_file: 'Fichier', date: 'Date', report: 'Rapport', email: 'E-mail' };
+
+function GraphCanvas({ relations }: { relations: typeof memoryRelations.$inferSelect[] }) {
+  const nodes = Array.from(new Set(relations.flatMap((relation) => [relation.fromRef, relation.toRef]))).slice(0, 24);
+  const positions = nodes.map((node, index) => ({ node, x: 8 + (index % 6) * 16.8, y: 15 + Math.floor(index / 6) * 25 }));
+  const map = new Map(positions.map((position) => [position.node, position]));
+  return <div className="rounded-xl border bg-[radial-gradient(circle_at_50%_30%,hsl(var(--primary)/.14),transparent_34%),linear-gradient(145deg,hsl(var(--muted)/.55),transparent)] p-2"><svg viewBox="0 0 100 95" role="img" aria-label="Carte interactive du graphe mémoire" className="h-[25rem] w-full">{relations.slice(0, 80).map((relation) => { const from = map.get(relation.fromRef); const to = map.get(relation.toRef); return from && to ? <g key={relation.id}><line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={relation.relationType === 'contradicts' ? 'hsl(var(--destructive))' : 'currentColor'} strokeOpacity=".22" strokeWidth=".45" /></g> : null; })}{positions.map(({ node, x, y }, index) => <g key={node} className="cursor-pointer"><circle cx={x} cy={y} r={index % 5 === 0 ? 3.8 : 2.7} fill={index % 5 === 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground))'} fillOpacity={index % 5 === 0 ? '.9' : '.55'} /><text x={x} y={y + 6.5} textAnchor="middle" fontSize="2.1" fill="currentColor" opacity=".72">{node.replace(':', ' · ').slice(0, 15)}</text></g>)}</svg><div className="flex flex-wrap items-center justify-between gap-2 border-t px-2 pt-3 text-xs text-muted-foreground"><span>{nodes.length} nœuds affichés · {relations.length} arêtes chargées</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-destructive" /> Contradiction</span></div></div>;
+}
 
 export default async function MemoryGraphPage() {
   const { team } = await requireTeam();
-  const relations = await db.select().from(memoryRelations).where(eq(memoryRelations.teamId, team.id)).orderBy(memoryRelations.createdAt).limit(200);
-  return (
-    <>
-      <PageHeader title="Graphe mémoire" description="Relations enregistrées entre connaissances et objets métier." />
-      <Card>
-        <CardHeader><CardTitle>Relations de votre espace</CardTitle><CardDescription>Seules les relations réellement enregistrées sont affichées.</CardDescription></CardHeader>
-        <CardContent>
-          {relations.length === 0 ? <p className="text-muted-foreground py-6 text-sm">Aucune relation enregistrée.</p> : (
-            <ul className="divide-y rounded-md border">
-              {relations.map((relation) => <li key={relation.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm"><span className="font-medium">{relation.fromKind}:{relation.fromRef}</span><span className="text-muted-foreground">{relation.relationType}</span><span className="font-medium">{relation.toKind}:{relation.toRef}</span>{relation.note && <span className="text-muted-foreground basis-full text-xs">{relation.note}</span>}</li>)}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-    </>
-  );
+  const [relations, entries] = await Promise.all([
+    db.select().from(memoryRelations).where(eq(memoryRelations.teamId, team.id)).orderBy(desc(memoryRelations.createdAt)).limit(300),
+    db.select().from(memoryEntries).where(eq(memoryEntries.teamId, team.id)).orderBy(desc(memoryEntries.updatedAt)).limit(200),
+  ]);
+  const kinds = Array.from(new Set(relations.flatMap((relation) => [relation.fromKind, relation.toKind])));
+  const relationTypes = Array.from(new Set(relations.map((relation) => relation.relationType)));
+  const averageWeight = relations.length ? Math.round(relations.reduce((sum, relation) => sum + relation.weight, 0) / relations.length) : 0;
+  return <>
+    <PageHeader title="Graphe mémoire" description="Explorateur visuel des relations entre connaissances, prospects, devis, tâches, fichiers et événements." />
+    <AgentConsoleShell eyebrow="Memory · graph explorer" title="Knowledge graph explorer" description="Une vue dédiée aux connexions qui donnent du contexte aux connaissances. Les relations sont lues depuis PostgreSQL et restent limitées à l’espace courant." status={relations.length ? 'Index relationnel actif' : 'Graphe vide'} statusTone={relations.length ? 'success' : 'warning'} metrics={[{ label: 'Nœuds mémoire', value: entries.length, detail: 'connaissances disponibles' }, { label: 'Relations', value: relations.length, detail: 'arêtes persistées' }, { label: 'Types de nœuds', value: kinds.length, detail: 'objets reliés' }, { label: 'Poids moyen', value: averageWeight, detail: 'sur 100' }]} navigation={[{ label: 'Vue Memory', href: '/dashboard/memoire', icon: CircleDot }, { label: 'Explorateur graphe', href: '/dashboard/graphe', active: true, icon: Waypoints }, { label: 'Conflits ouverts', href: '/dashboard/memoire#provenance', icon: GitBranch }, { label: 'Rechercher', href: '/dashboard/memoire#provenance', icon: Search }]}>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"><div className="flex flex-wrap items-center gap-2"><Badge variant="outline"><Filter className="mr-1 size-3" aria-hidden />Tous les nœuds</Badge>{kinds.slice(0, 5).map((kind) => <Badge key={kind} variant="muted">{nodeLabels[kind] ?? kind}</Badge>)}</div><div className="flex items-center gap-2 text-xs text-muted-foreground"><SlidersHorizontal className="size-3.5" aria-hidden />Vue limitée aux 300 dernières relations</div></div>
+      <div className="grid gap-6 xl:grid-cols-[1.25fr_.75fr]"><ConsolePanel title="Carte du graphe" description="Positionnement lisible des nœuds et liens observés dans l’espace." icon={Network}><GraphCanvas relations={relations} /></ConsolePanel><ConsolePanel title="Répartition des relations" description="Les types de liens qui structurent le contexte Memory." icon={GitBranch}>{relations.length === 0 ? <p className="text-sm text-muted-foreground">Aucune relation enregistrée.</p> : <div className="space-y-3">{relationTypes.map((type) => { const count = relations.filter((relation) => relation.relationType === type).length; return <div key={type}><div className="mb-1 flex justify-between text-xs"><span>{relationLabels[type] ?? type}</span><strong>{count}</strong></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${type === 'contradicts' ? 'bg-destructive' : 'bg-primary/70'}`} style={{ width: `${(count / relations.length) * 100}%` }} /></div></div>; })}</div>}<div className="mt-5"><ConsoleLegend items={[{ label: 'Nœuds métier', value: kinds.length, color: 'bg-sky-500' }, { label: 'Types de liens', value: relationTypes.length, color: 'bg-primary' }, { label: 'Entrées Memory', value: entries.length, color: 'bg-violet-500' }]} /></div></ConsolePanel></div>
+      <ConsolePanel title="Registre des relations" description="Chaque arête conserve ses références, son poids, sa note et son origine." icon={GitBranch} action={{ label: 'Retour à Memory', href: '/dashboard/memoire' }}>{relations.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Aucune relation enregistrée. Les liens apparaîtront lorsque les sources métier seront indexées.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[42rem] text-left text-sm"><thead><tr className="border-b text-xs uppercase tracking-wide text-muted-foreground"><th className="px-3 py-3">De</th><th className="px-3 py-3">Relation</th><th className="px-3 py-3">Vers</th><th className="px-3 py-3">Poids</th><th className="px-3 py-3">Source</th></tr></thead><tbody className="divide-y">{relations.slice(0, 80).map((relation) => <tr key={relation.id} className="hover:bg-muted/30"><td className="px-3 py-3"><span className="font-medium">{nodeLabels[relation.fromKind] ?? relation.fromKind}</span><span className="block text-xs text-muted-foreground">{relation.fromRef}</span></td><td className="px-3 py-3"><Badge variant={relation.relationType === 'contradicts' ? 'destructive' : 'outline'}>{relationLabels[relation.relationType] ?? relation.relationType}</Badge></td><td className="px-3 py-3"><span className="font-medium">{nodeLabels[relation.toKind] ?? relation.toKind}</span><span className="block text-xs text-muted-foreground">{relation.toRef}</span></td><td className="px-3 py-3 tabular-nums">{relation.weight}/100</td><td className="max-w-[15rem] px-3 py-3 text-xs text-muted-foreground">{relation.note ?? relation.createdBy}</td></tr>)}</tbody></table></div>}</ConsolePanel>
+      <Link href="/dashboard/memoire" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"><ArrowLeft className="size-4" aria-hidden />Retourner à la console Memory</Link>
+    </AgentConsoleShell>
+  </>;
 }
