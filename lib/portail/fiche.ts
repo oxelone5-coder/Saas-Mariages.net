@@ -84,7 +84,7 @@ export async function enregistrerBrouillon(contexte: Contexte, leadId: number, e
   const [actuel] = await db.select().from(leadMessages)
     .where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.teamId, contexte.team.id), eq(leadMessages.kind, 'draft'))).limit(1);
   if (actuel) {
-    await db.update(leadMessages).set({ subject: entree.objet, body: entree.corps }).where(eq(leadMessages.id, actuel.id));
+    await db.update(leadMessages).set({ subject: entree.objet, body: entree.corps, checks: [] }).where(eq(leadMessages.id, actuel.id));
   } else {
     const historique = await db.select({ kind: leadMessages.kind, createdAt: leadMessages.createdAt }).from(leadMessages)
       .where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.teamId, contexte.team.id)));

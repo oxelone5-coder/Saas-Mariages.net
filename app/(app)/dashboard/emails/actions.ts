@@ -8,6 +8,8 @@ import { MAIL_CATEGORIES, leads, mailItems, type MailCategory } from '@/lib/db/s
 import { parseLeadEmail } from '@/lib/leads/parse-email';
 import { createLead } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
+import { requalifyMailItem } from '@/lib/mailbox/sync';
+import { googleCredentials } from '@/lib/google/oauth';
 
 export type MailLeadActionState = { error?: string; success?: string; leadId?: number };
 
@@ -17,14 +19,16 @@ const schema = z.object({ mailItemId: z.coerce.number().int().positive() });
 export async function requalifyMail(mailItemId: number, category: MailCategory) {
   const { team } = await requireTeam();
   if (!(MAIL_CATEGORIES as readonly string[]).includes(category)) return { error: 'Catégorie invalide.' };
+  const result = await requalifyMailItem(db, team.id, mailItemId, category, googleCredentials(), process.env.AUTH_SECRET);
+  if (result.error) return { error: result.error };
   const [item] = await db.select().from(mailItems).where(and(eq(mailItems.id, mailItemId), eq(mailItems.teamId, team.id))).limit(1);
-  if (!item) return { error: 'E-mail introuvable.' };
-  await db.update(mailItems).set({ category }).where(and(eq(mailItems.id, mailItemId), eq(mailItems.teamId, team.id)));
-  if (category === 'demande' && !item.leadId) {
-    await createLeadFromMailAction({} as any, (() => { const f = new FormData(); f.set('mailItemId', String(mailItemId)); return f; })());
+  if (category === 'demande' && item && !item.leadId) {
+    const form = new FormData(); form.set('mailItemId', String(mailItemId));
+    const leadResult = await createLeadFromMailAction({} as any, form);
+    if (leadResult.error) return { error: `Catégorie et libellé Gmail mis à jour; ${leadResult.error}` };
   }
   revalidatePath('/dashboard/emails');
-  return { success: 'E-mail requalifié.' };
+  return { success: 'Catégorie, fiche et libellé Gmail synchronisés.' };
 }
 export async function createLeadFromMailAction(_: MailLeadActionState, formData: FormData): Promise<MailLeadActionState> {
   const { team } = await requireTeam();

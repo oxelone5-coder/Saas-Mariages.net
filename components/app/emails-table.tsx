@@ -33,7 +33,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 // Qui a rangé l'e-mail, en clair.
-const DECIDED_LABELS: Record<string, string> = { regle: "Règles", ia: "IA", defaut: "Par défaut" };
+const DECIDED_LABELS: Record<string, string> = { regle: "Règles", ia: "IA", defaut: "Par défaut", utilisateur: "Validation humaine" };
 
 const dateOf = (row: Row) => new Date(row.receivedAt ?? row.createdAt ?? Date.now());
 
@@ -43,6 +43,7 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
   const [content, setContent] = React.useState<MailContent | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
+  const [actionError, setActionError] = React.useState<string | null>(null);
 
   // Le contenu n'est pas stocké par Aumatly : il est relu dans Gmail à l'ouverture, avec la connexion du prestataire.
   React.useEffect(() => {
@@ -73,8 +74,10 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
 
   const handleRequalify = (category: string) => {
     if (!selected) return;
+    setActionError(null);
     startTransition(async () => {
-      await requalifyMail(selected.id, category as never);
+      const result = await requalifyMail(selected.id, category as never);
+      if (result.error) { setActionError(result.error); return; }
       setSelected(null);
       router.refresh();
     });
@@ -125,7 +128,7 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
                   </td>
                   <td className="text-muted-foreground hidden px-3 py-3.5 md:table-cell">{email.decidedBy ? DECIDED_LABELS[email.decidedBy] ?? email.decidedBy : "—"}</td>
                   <td className="hidden px-3 py-3.5 lg:table-cell">
-                    {email.labeled ? <span className="text-success text-xs">Posé dans Gmail</span> : <Badge variant="warning">À réessayer</Badge>}
+                    {email.labeled ? <span className="text-success text-xs">Synchronisé dans Gmail</span> : <Badge variant="warning">{email.reason?.startsWith("À valider — ") ? "Proposition à valider" : "Libellé à réessayer"}</Badge>}
                   </td>
                   <td className="text-muted-foreground whitespace-nowrap px-4 py-3.5 text-right text-xs sm:px-5">
                     {dateOf(email).toLocaleString("fr-FR")}
@@ -172,6 +175,8 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
                 </TactileButton>
               ))}
             </div>
+
+            {actionError && <p className="mt-3 text-sm text-destructive" role="alert">{actionError}</p>}
 
             {selected.leadId && selected.coupleName ? (
               <div className="mt-4">

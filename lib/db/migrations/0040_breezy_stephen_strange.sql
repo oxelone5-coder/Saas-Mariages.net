@@ -1,0 +1,1 @@
+ALTER TABLE "mail_items" ALTER COLUMN "decided_by" SET DATA TYPE varchar(12);

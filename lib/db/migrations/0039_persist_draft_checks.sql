@@ -1,0 +1,1 @@
+ALTER TABLE "lead_messages" ADD COLUMN "checks" jsonb DEFAULT '[]'::jsonb NOT NULL;

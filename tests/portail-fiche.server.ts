@@ -15,6 +15,7 @@ import {
   messagesDe, modifierDemande, supprimerBrouillon, supprimerDemande,
 } from '@/lib/portail/fiche';
 import { ficheDemande } from '@/lib/portail/demandes';
+import { persistAiDraft } from '@/lib/leads/service';
 
 test('fiche du portail : écrire, envoyer, corriger, chiffrer, chaque prestataire chez soi', async (t) => {
   const client = new PGlite();
@@ -48,7 +49,21 @@ test('fiche du portail : écrire, envoyer, corriger, chiffrer, chaque prestatair
     assert.equal(brouillons.length, 1);
     assert.equal(brouillons[0]?.body, 'Bonjour Léa et Hugo');
     assert.equal(brouillons[0]?.aiGenerated, false);
+    assert.deepEqual(brouillons[0]?.checks, [], 'un brouillon manuel ne prétend pas conserver des contrôles IA');
     assert.equal((await ficheDemande(teamA.id, lea.id))?.brouillon?.body, 'Bonjour Léa et Hugo');
+    await persistAiDraft(database, teamA.id, lea.id, 'reponse', {
+      subject: 'Re: votre mariage', body: 'Nous pouvons étudier votre demande.', checks: ['Disponibilité à confirmer'],
+    });
+    let ia = (await messagesDe(teamA.id, lea.id)).find((message) => message.kind === 'draft');
+    assert.equal(ia?.aiGenerated, true);
+    assert.deepEqual(ia?.checks, ['Disponibilité à confirmer'], 'les contrôles accompagnent exactement le brouillon IA stocké');
+    const [current] = await database.select().from(schema.leadMessages)
+      .where(and(eq(schema.leadMessages.teamId, teamA.id), eq(schema.leadMessages.leadId, lea.id), eq(schema.leadMessages.kind, 'draft')));
+    await database.update(schema.leadMessages).set({ checks: ['obsolète'] }).where(eq(schema.leadMessages.id, current!.id));
+    assert.deepEqual(await enregistrerBrouillon(a, lea.id, { objet: 'Re: votre mariage', corps: 'Texte modifié par Camille.' }), { ok: true });
+    ia = (await messagesDe(teamA.id, lea.id)).find((message) => message.kind === 'draft');
+    assert.equal(ia?.body, 'Texte modifié par Camille.');
+    assert.deepEqual(ia?.checks, [], 'un contrôle d’une ancienne version est invalidé après édition humaine');
     assert.deepEqual(await supprimerBrouillon(a, lea.id), { ok: true });
     assert.equal((await messagesDe(teamA.id, lea.id)).some((m) => m.kind === 'draft'), false);
   });

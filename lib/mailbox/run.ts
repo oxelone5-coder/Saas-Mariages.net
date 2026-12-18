@@ -6,12 +6,21 @@ import { teams } from '@/lib/db/schema';
 import { googleCredentials } from '@/lib/google/oauth';
 import { ingestForTeam } from '@/lib/leads/ingest';
 import { triageClassifier } from '@/lib/ai/triage-llm';
+import { currentPolicy } from '@/lib/control/runner';
+import { AUTONOMY_LEVELS } from '@/lib/db/schema';
+import { drizzleControlStore } from '@/lib/control/store';
 import { gmailDestinations, syncMailbox, type SyncDeps, type SyncStats } from './sync';
 
 export function liveSyncDeps(): SyncDeps {
   return {
     credentials: googleCredentials(),
     classify: triageClassifier,
+    canApply: async () => {
+      try {
+        const policy = await currentPolicy(drizzleControlStore(db as never), 'tri');
+        return policy.canRun && AUTONOMY_LEVELS.indexOf(policy.autonomy) >= AUTONOMY_LEVELS.indexOf('L1');
+      } catch { return false; }
+    },
     handlers: {
       async ingest(teamId, message) {
         const [team] = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);

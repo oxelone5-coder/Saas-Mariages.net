@@ -18,6 +18,14 @@ export const viewport: Viewport = { themeColor: '#050505', colorScheme: 'dark' }
 
 // Inter (licence OFL, `app/fonts/Inter-OFL.txt`) est livrée avec l'application : la construction ne dépend plus
 // de Google Fonts, qui peut être injoignable depuis un serveur ou une machine de test.
+const clash = localFont({
+  src: './fonts/clash-display-regular.woff2',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-clash',
+  display: 'swap',
+});
+
 const inter = localFont({
   src: './fonts/inter-latin-variable.woff2',
   weight: '100 900',
@@ -29,7 +37,7 @@ const inter = localFont({
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // Charte sombre partout, quel que soit le réglage de l'appareil.
-    <html lang="fr" className={`${inter.variable} dark`}>
+    <html lang="fr" className={`${inter.variable} ${clash.variable} dark`}>
       <body className="min-h-dvh bg-background bg-fixed">
         <FilmGrain />
         <SWRConfig value={{ fallback: { '/api/user': getUser(), '/api/team': getTeamForUser() } }}>{children}</SWRConfig>

@@ -45,7 +45,7 @@ export type ProfileSettings = {
 export type AgentRecord = { id: number; status: 'active' | 'paused'; killSwitch: boolean; promptVersion: number; profile: ProfileSettings };
 
 /** Ce que l'agent a le droit de faire pendant cette exécution, d'après son profil et son plafond dans le code. */
-export type Policy = { profile: string; autonomy: AutonomyLevel; autoSendAllowed: boolean; escalationMode: EscalationMode };
+export type Policy = { profile: string; autonomy: AutonomyLevel; autoSendAllowed: boolean; escalationMode: EscalationMode; canRun: boolean };
 
 export function policyFor(definition: AgentDefinition, profile: ProfileSettings): Policy {
   const rank = (level: AutonomyLevel) => AUTONOMY_LEVELS.indexOf(level);
@@ -56,6 +56,7 @@ export function policyFor(definition: AgentDefinition, profile: ProfileSettings)
     // Envoyer sans validation humaine suppose au moins L1 et un profil qui l'autorise.
     autoSendAllowed: profile.autoSendEnabled && rank(autonomy) >= rank('L1'),
     escalationMode: profile.escalationMode,
+    canRun: true,
   };
 }
 export type StepRecord = {
@@ -100,7 +101,8 @@ export type RunContext = {
 /** Politique en vigueur pour un agent (pour l'interface : afficher ce que le profil autorise). */
 export async function currentPolicy(store: ControlStore, agent: AgentName): Promise<Policy> {
   const definition = AGENT_DEFINITIONS[agent];
-  return policyFor(definition, (await store.ensureAgent(definition)).profile);
+  const record = await store.ensureAgent(definition);
+  return { ...policyFor(definition, record.profile), canRun: process.env.AGENTS_DISABLED !== 'true' && record.status === 'active' && !record.killSwitch };
 }
 
 export type BlockReason = 'disabled' | 'paused' | 'kill_switch' | 'call_cap' | 'budget' | 'global_budget';

@@ -136,6 +136,23 @@ test('arrêt d’urgence : par agent ou global', async () => {
   assert.equal((await db.select().from(schema.agentRuns)).length, 1);
 });
 
+test('currentPolicy ferme les applications quand tri est en pause, désactivé ou sous kill switch', async () => {
+  const { db, store } = await setup();
+  const original = process.env.AGENTS_DISABLED;
+  try {
+    assert.equal((await currentPolicy(store, 'tri')).canRun, true);
+    await db.update(schema.agents).set({ status: 'paused' }).where(eq(schema.agents.name, 'tri'));
+    assert.equal((await currentPolicy(store, 'tri')).canRun, false);
+    await db.update(schema.agents).set({ status: 'active', killSwitch: true }).where(eq(schema.agents.name, 'tri'));
+    assert.equal((await currentPolicy(store, 'tri')).canRun, false);
+    await db.update(schema.agents).set({ killSwitch: false }).where(eq(schema.agents.name, 'tri'));
+    process.env.AGENTS_DISABLED = 'true';
+    assert.equal((await currentPolicy(store, 'tri')).canRun, false);
+  } finally {
+    if (original === undefined) delete process.env.AGENTS_DISABLED; else process.env.AGENTS_DISABLED = original;
+  }
+});
+
 test('une erreur pendant l’exécution est tracée en échec', async () => {
   const { db, store, teamA } = await setup();
   const result = await draftWithControl(store, {

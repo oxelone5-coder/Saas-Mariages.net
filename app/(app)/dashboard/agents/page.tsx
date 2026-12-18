@@ -65,7 +65,7 @@ export default async function AgentsPage() {
     <>
       <PageHeader title="Agents" description="Les huit espaces spécialisés d’Aumatly, réunis dans votre tableau de bord." />
 
-      <section aria-label="Activité des agents" className="mb-6 grid gap-3 sm:grid-cols-3">
+      <section aria-label="Activité des agents" className="agent-card-enter mb-6 grid gap-3 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2"><CardDescription>Espaces spécialisés</CardDescription><CardTitle className="text-2xl">{definitions.length}</CardTitle></CardHeader>
           <CardContent className="text-xs text-muted-foreground">Chaque rôle garde son parcours métier propre.</CardContent>
@@ -85,7 +85,7 @@ export default async function AgentsPage() {
       </div>
 
       <section aria-label="Espaces spécialisés" className="grid min-w-0 gap-4 md:grid-cols-2 2xl:grid-cols-4">
-        {definitions.map((definition) => {
+        {definitions.map((definition, index) => {
           const name = definition.name as AgentName;
           const workspace = AGENT_WORKSPACES[name];
           const Icon = icons[name];
@@ -93,10 +93,10 @@ export default async function AgentsPage() {
           const state = last ? statusText[last.status] ?? { label: 'État enregistré', variant: 'muted' as const } : null;
           const runCount = weeklyRuns.get(name) ?? 0;
           return (
-            <Card key={name} className="flex min-w-0 flex-col">
+            <Card key={name} style={{ '--agent-index': index } as React.CSSProperties} className="agent-card-enter group relative flex min-w-0 flex-col overflow-hidden border-border/80 bg-card/90 transition-[transform,border-color,box-shadow] duration-300 ease-out">
               <CardHeader className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-xl"><Icon className="size-5" aria-hidden /></div>
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-gradient-to-br from-muted to-background transition-transform duration-300 group-hover:scale-105"><Icon className="size-5" aria-hidden /></div>
                   <Badge variant="muted">Autonomie max. {definition.maxAutonomy}</Badge>
                 </div>
                 <div className="space-y-1">

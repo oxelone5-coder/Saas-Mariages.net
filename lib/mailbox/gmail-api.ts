@@ -225,6 +225,10 @@ export function gmailClient(accessToken: string, fetchFn: Fetch = fetch, options
     async addLabels(id: string, labelIds: string[]) {
       await call('classement', `/messages/${encodeURIComponent(id)}/modify`, { method: 'POST', body: JSON.stringify({ addLabelIds: labelIds }) });
     },
+    /** Remplace en une seule opération les étiquettes Aumatly d'un message, sans toucher aux autres labels Gmail. */
+    async replaceLabels(id: string, removeLabelIds: string[], addLabelIds: string[]) {
+      await call('classement', `/messages/${encodeURIComponent(id)}/modify`, { method: 'POST', body: JSON.stringify({ removeLabelIds, addLabelIds }) });
+    },
   };
 }
 

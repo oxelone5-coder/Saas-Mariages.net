@@ -136,7 +136,7 @@ export async function sendDraftAction(_: FormState, formData: FormData): Promise
     // Ce clic est la validation du prestataire : le texte relu est enregistré, puis le robot le poste.
     if (!draft) return { error: 'Aucun brouillon à envoyer.' };
     if (!lead.sourceUrl) return { error: 'Pas de lien Mariages.net pour cette demande.' };
-    await db.update(leadMessages).set({ subject: message.subject, body: message.body })
+    await db.update(leadMessages).set({ subject: message.subject, body: message.body, checks: [] })
       .where(and(eq(leadMessages.id, draft.id), eq(leadMessages.teamId, team.id)));
     const result = await requestMariagesSend({ teamId: team.id, leadId: lead.id, userId: user.id }, (task) => after(task));
     revalidatePath(`/dashboard/demandes/${lead.id}`);

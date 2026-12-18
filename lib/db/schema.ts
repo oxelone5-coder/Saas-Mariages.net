@@ -163,6 +163,8 @@ export const leadMessages = pgTable(
     body: text('body').notNull(),
     aiGenerated: boolean('ai_generated').notNull().default(false),
     isFollowUp: boolean('is_follow_up').notNull().default(false),
+    /** Contrôles calculés pour ce texte précis; effacés dès qu'un humain le modifie. */
+    checks: jsonb('checks').$type<string[]>().notNull().default([]),
     // Identifiant de l'e-mail d'origine : un même e-mail reçu deux fois n'est enregistré qu'une fois.
     externalId: varchar('external_id', { length: 255 }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -723,7 +725,7 @@ export const mailItems = pgTable(
     receivedAt: timestamp('received_at'),
     category: varchar('category', { length: 20 }).$type<MailCategory>().notNull(),
     /** Qui a décidé : une règle du code, ou l'IA quand aucune règle ne suffisait. */
-    decidedBy: varchar('decided_by', { length: 10 }).$type<'regle' | 'ia' | 'defaut'>().notNull(),
+    decidedBy: varchar('decided_by', { length: 12 }).$type<'regle' | 'ia' | 'defaut' | 'utilisateur'>().notNull(),
     reason: varchar('reason', { length: 200 }),
     leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
     labeled: boolean('labeled').notNull().default(false),
@@ -1596,4 +1598,3 @@ export const automationFlows = pgTable(
   (t) => [uniqueIndex('automation_flows_team_name_idx').on(t.teamId, t.name), index('automation_flows_team_status_idx').on(t.teamId, t.status)]
 );
 export type AutomationFlow = typeof automationFlows.$inferSelect;
-

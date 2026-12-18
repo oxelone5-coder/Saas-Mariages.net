@@ -10,7 +10,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
 import * as schema from '../lib/db/schema';
 import { buildGoogleConfig } from '../lib/google/destination';
-import { syncMailbox, type SyncDeps } from '../lib/mailbox/sync';
+import { requalifyMailItem, syncMailbox, type SyncDeps } from '../lib/mailbox/sync';
 
 const SECRET = 'secret-de-test-assez-long-pour-hkdf';
 const b64 = (text: string) => Buffer.from(text).toString('base64url');
@@ -20,6 +20,7 @@ type FakeMessage = { id: string; from: string; subject: string; text: string; he
 function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; historyGone?: boolean; failLabelOnce?: boolean } = {}) {
   const labels: { id: string; name: string }[] = [];
   const applied: Record<string, string[]> = {};
+  const modifications: { id: string; removeLabelIds?: string[]; addLabelIds?: string[] }[] = [];
   const counts = { get: 0, createLabel: 0, applyLabel: 0 };
   let added: string[] = [];
   const fn = (async (input: string | URL, init?: RequestInit) => {
@@ -49,7 +50,9 @@ function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; histor
     if (modify) {
       counts.applyLabel++;
       if (options.failLabelOnce && counts.applyLabel === 1) throw new Error('échec temporaire du libellé');
-      applied[modify[1]!] = JSON.parse(String(init!.body)).addLabelIds;
+      const payload = JSON.parse(String(init!.body));
+      modifications.push({ id: modify[1]!, ...payload });
+      applied[modify[1]!] = payload.addLabelIds ?? [];
       return reply({});
     }
     const get = path.match(/^\/messages\/(.+)$/);
@@ -62,7 +65,7 @@ function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; histor
     }
     return reply({ error: 'inconnu' }, 404);
   }) as typeof fetch;
-  return Object.assign(fn, { labels, applied, counts, addLater: (ids: string[]) => { added = ids; } });
+  return Object.assign(fn, { labels, applied, modifications, counts, addLater: (ids: string[]) => { added = ids; } });
 }
 
 async function setup(gmailHistory?: 'all') {
@@ -105,6 +108,28 @@ test('première synchronisation : tout est trié et libellé, la demande part da
   assert.equal(sync!.historyId, '100');
 });
 
+test('L0 conserve la classification comme proposition; le passage à L1 reprend ingestion et libellé', async () => {
+  const { db, teamA, destId } = await setup();
+  const gmail = fakeGmail([MESSAGES[2]!]);
+  const created: { teamId: number; id: string }[] = [];
+  const l0 = await syncMailbox(db, teamA, destId, { ...deps(gmail, created), canApply: async () => false });
+  assert.equal(l0.status, 'operationnelle');
+  assert.deepEqual(created, [], 'pas de création de demande en mode proposition');
+  assert.deepEqual(gmail.applied, {}, 'pas de label Gmail posé à L0');
+  let [item] = await db.select().from(schema.mailItems).where(eq(schema.mailItems.teamId, teamA));
+  assert.equal(item!.category, 'demande');
+  assert.equal(item!.labeled, false);
+  assert.match(item!.reason!, /^À valider — /);
+
+  const l1 = await syncMailbox(db, teamA, destId, { ...deps(gmail, created), canApply: async () => true });
+  assert.equal(l1.status, 'operationnelle');
+  assert.deepEqual(created, [{ teamId: teamA, id: 'm1' }], 'la proposition validée est ingérée une fois');
+  assert.deepEqual(Object.keys(gmail.applied), ['m1']);
+  [item] = await db.select().from(schema.mailItems).where(eq(schema.mailItems.teamId, teamA));
+  assert.equal(item!.labeled, true);
+  assert.equal(item!.leadId, null, 'le faux handler ne crée pas réellement de prospect');
+});
+
 test('deux boîtes Google d’une équipe restent indépendantes même si Gmail réutilise un identifiant', async () => {
   const { db, teamA, destId } = await setup();
   const config = buildGoogleConfig({ email: 'second@gmail.com', refreshToken: 'durable-second', services: ['gmail'] }, SECRET);
@@ -118,6 +143,30 @@ test('deux boîtes Google d’une équipe restent indépendantes même si Gmail 
   const items = await db.select().from(schema.mailItems).where(eq(schema.mailItems.teamId, teamA));
   assert.equal(items.length, 2);
   assert.deepEqual(new Set(items.map((item) => item.destinationId)), new Set([destId, second!.id]));
+});
+
+test('requalification validée: retire les anciens labels Aumatly avant d’en poser un nouveau et persiste la décision', async () => {
+  const { db, teamA, teamB, destId } = await setup();
+  const gmail = fakeGmail([MESSAGES[2]!]);
+  gmail.labels.push({ id: 'OLD-DEMANDE', name: 'Aumatly/Demandes' });
+  const [item] = await db.insert(schema.mailItems).values({
+    teamId: teamA, destinationId: destId, gmailId: 'm1', category: 'demande', decidedBy: 'ia',
+    reason: 'Proposition IA', labeled: true,
+  }).returning();
+  const result = await requalifyMailItem(db, teamA, item!.id, 'administratif', { clientId: 'id', clientSecret: 'secret' }, SECRET, gmail);
+  assert.deepEqual(result, {});
+  const change = gmail.modifications.at(-1)!;
+  assert.deepEqual(change.removeLabelIds, ['OLD-DEMANDE']);
+  assert.equal(change.addLabelIds?.length, 1);
+  let [updated] = await db.select().from(schema.mailItems).where(eq(schema.mailItems.id, item!.id));
+  assert.equal(updated!.category, 'administratif');
+  assert.equal(updated!.decidedBy, 'utilisateur');
+  assert.equal(updated!.labeled, true);
+  assert.match(updated!.reason!, /confirmée manuellement/);
+  const denied = await requalifyMailItem(db, teamB, item!.id, 'demande', { clientId: 'id', clientSecret: 'secret' }, SECRET, gmail);
+  assert.equal(denied.error, 'E-mail introuvable.');
+  [updated] = await db.select().from(schema.mailItems).where(eq(schema.mailItems.id, item!.id));
+  assert.equal(updated!.category, 'administratif', 'une autre équipe ne peut pas modifier la ligne');
 });
 
 test('relancer la synchronisation ne retraite rien et ne recrée pas les libellés', async () => {

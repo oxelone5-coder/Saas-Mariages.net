@@ -31,6 +31,8 @@ export type SyncDeps = {
   initialQuery?: string;
   initialMax?: number;
   now?: () => Date;
+  /** Policy centrale: L0 propose, L1 autorise le classement réversible et l'ingestion. */
+  canApply?: (teamId: number) => Promise<boolean>;
 };
 
 export type SyncStats = {
@@ -94,6 +96,36 @@ async function ensureLabels(client: GmailClient, known: Partial<Record<MailCateg
     out[category] = existing.get(name) ?? (await client.createLabel(name)).id;
   }
   return out;
+}
+
+/** Requalification explicite par une personne: les labels Gmail sont remplacés avant la validation persistée. */
+export async function requalifyMailItem(
+  db: Db, teamId: number, mailItemId: number, category: MailCategory,
+  credentials: { clientId: string; clientSecret: string } | null, secret?: string, fetchFn: typeof fetch = fetch,
+): Promise<{ error?: string }> {
+  if (!(Object.keys(LABELS) as string[]).includes(category)) return { error: 'Catégorie invalide.' };
+  if (!credentials) return { error: 'Identifiants Google du serveur absents.' };
+  const [item] = await db.select().from(mailItems).where(and(eq(mailItems.id, mailItemId), eq(mailItems.teamId, teamId))).limit(1);
+  if (!item) return { error: 'E-mail introuvable.' };
+  const [destination] = item.destinationId ? await db.select().from(destinations).where(and(eq(destinations.id, item.destinationId), eq(destinations.teamId, teamId))).limit(1) : [];
+  const config = destination?.config as Record<string, string> | undefined;
+  const refreshToken = config?.refreshTokenEnc ? decryptSecret(config.refreshTokenEnc, secret) : null;
+  if (!destination || !config || !isOAuthGoogle(destination.kind, config) || !googleServicesOf(config).includes('gmail') || !refreshToken) {
+    return { error: 'La boîte Gmail de cet e-mail doit être reconnectée avant de modifier son libellé.' };
+  }
+  try {
+    const client = gmailClient(await accessTokenFor({ refreshToken, ...credentials }, fetchFn), fetchFn);
+    const existing = await client.labels();
+    const targetName = LABELS[category];
+    const target = existing.find((label) => label.name === targetName) ?? await client.createLabel(targetName);
+    const remove = existing.filter((label) => label.name.startsWith('Aumatly/') && label.id !== target.id).map((label) => label.id);
+    await client.replaceLabels(item.gmailId, remove, [target.id]);
+    await db.update(mailItems).set({ category, decidedBy: 'utilisateur', reason: 'Catégorie confirmée manuellement', labeled: true })
+      .where(and(eq(mailItems.id, mailItemId), eq(mailItems.teamId, teamId)));
+    return {};
+  } catch (error) {
+    return { error: errorCause(error).slice(0, 200) };
+  }
 }
 
 export async function syncMailbox(db: Db, teamId: number, destinationId: number, deps: SyncDeps): Promise<SyncStats> {
@@ -249,16 +281,23 @@ async function syncLocked(
       }
     }
 
-    const done = new Map<string, { itemId: number; category: MailCategory; labeled: boolean }>();
+    // Les propositions non appliquées (L0) et les labels ratés restent dans la file jusqu'à validation/autonomie autorisée.
+    const pending = await db.select({ id: mailItems.gmailId }).from(mailItems).where(and(
+      eq(mailItems.teamId, teamId), eq(mailItems.destinationId, destinationId), eq(mailItems.labeled, false),
+    ));
+    ids = [...new Set([...ids, ...pending.map((row: { id: string }) => row.id)])];
+    const done = new Map<string, { itemId: number; category: MailCategory; labeled: boolean; leadId: number | null; reason: string | null }>();
     if (ids.length) {
       const processed = await db.select({
-        id: mailItems.gmailId, itemId: mailItems.id, category: mailItems.category, labeled: mailItems.labeled,
+        id: mailItems.gmailId, itemId: mailItems.id, category: mailItems.category, labeled: mailItems.labeled, leadId: mailItems.leadId, reason: mailItems.reason,
       }).from(mailItems).where(and(eq(mailItems.teamId, teamId), eq(mailItems.destinationId, destinationId), inArray(mailItems.gmailId, ids)));
-      for (const row of processed) done.set(row.id, { itemId: row.itemId, category: row.category, labeled: row.labeled });
+      for (const row of processed) done.set(row.id, { itemId: row.itemId, category: row.category, labeled: row.labeled, leadId: row.leadId, reason: row.reason });
     }
     const known = new Set<string>((await db.select({ email: leads.email }).from(leads).where(and(eq(leads.teamId, teamId), isNotNull(leads.email))))
       .map((r: { email: string | null }) => (r.email ?? '').toLowerCase()));
     const classify = deps.classify(teamId);
+    // Fail closed if the policy store is unavailable. No parallel permission logic: use the same AGENT_DEFINITIONS/currentPolicy as runAgent.
+    const canApply = deps.canApply ? await deps.canApply(teamId) : true;
     const [team] = await db.select({ leadSenders: teams.leadSenders }).from(teams).where(eq(teams.id, teamId)).limit(1);
     const leadSenders: string[] = team?.leadSenders ?? [];
 
@@ -266,16 +305,20 @@ async function syncLocked(
     for (const id of (scanQueueRows.length ? ids : [...ids].reverse())) {
       const processed = done.get(id);
       if (processed) {
-        if (!processed.labeled) {
+        if (!processed.labeled && canApply) {
+          if (!processed.leadId && processed.reason?.startsWith('À valider — ') && (processed.category === 'demande' || processed.category === 'couple')) {
+            step = 'demande';
+            const message = await client.get(id);
+            const leadId = (await deps.handlers.ingest(teamId, message, processed.category)).leadId;
+            if (leadId) await db.update(mailItems).set({ leadId }).where(and(eq(mailItems.id, processed.itemId), eq(mailItems.teamId, teamId)));
+          }
           const labelId = labels[processed.category];
           if (labelId) {
             step = 'libelle';
             await client.addLabels(id, [labelId]);
-            await db.update(mailItems).set({ labeled: true }).where(and(
-              eq(mailItems.id, processed.itemId),
-              eq(mailItems.teamId, teamId),
-              eq(mailItems.destinationId, destinationId),
-              eq(mailItems.gmailId, id),
+            await db.update(mailItems).set({ labeled: true, reason: processed.reason?.replace(/^À valider — /, '') ?? processed.reason }).where(and(
+              eq(mailItems.id, processed.itemId), eq(mailItems.teamId, teamId),
+              eq(mailItems.destinationId, destinationId), eq(mailItems.gmailId, id),
             ));
           }
         }
@@ -288,7 +331,7 @@ async function syncLocked(
       step = 'tri';
       const decision = await triageEmail(message, known, classify, leadSenders);
       let leadId: number | null = null;
-      if (decision.category === 'demande' || decision.category === 'couple') {
+      if (canApply && (decision.category === 'demande' || decision.category === 'couple')) {
         step = 'demande';
         leadId = (await deps.handlers.ingest(teamId, message, decision.category)).leadId;
         if (leadId && decision.category === 'demande') {
@@ -301,11 +344,11 @@ async function syncLocked(
       step = 'enregistrement';
       const inserted = await db.insert(mailItems).values({
         teamId, destinationId, gmailId: id, threadId: message.threadId, sender: message.from?.slice(0, 255) ?? null, subject: message.subject?.slice(0, 255) ?? null,
-        receivedAt: message.date, category: decision.category, decidedBy: decision.decidedBy, reason: decision.reason.slice(0, 200), leadId,
+        receivedAt: message.date, category: decision.category, decidedBy: decision.decidedBy, reason: (canApply ? decision.reason : `À valider — ${decision.reason}`).slice(0, 200), leadId,
       }).onConflictDoNothing().returning({ id: mailItems.id });
       if (inserted.length === 0) { stats.skipped++; continue; }
       const labelId = labels[decision.category];
-      if (labelId) {
+      if (labelId && canApply) {
         step = 'libelle';
         await client.addLabels(id, [labelId]);
         await db.update(mailItems).set({ labeled: true }).where(and(

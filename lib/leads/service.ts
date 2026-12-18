@@ -128,6 +128,28 @@ export type DraftOutcome =
   | { ok: true; checks: string[]; subject: string; body: string; plan: string[]; autoSendAllowed: boolean }
   | { ok: false; error: string; quota?: boolean };
 
+/** La recherche métier ne part que si son flag d’espace/plateforme est actif; disabled signifie aucune lecture ni trace. */
+export async function draftMemoryContext(teamId: number, leadId: number, query: string | undefined, database: Db = db) {
+  if (!(await flagEnabled('memory.retrieval_in_draft', teamId, database))) return null;
+  return buildMemoryContext({ teamId, leadId, query, limit: 12 }, database);
+}
+
+/** Persiste la version validée par les garde-fous de runAgent, contrôles compris, sans toucher aux autres équipes. */
+export async function persistAiDraft(
+  database: Db, teamId: number, leadId: number, mode: 'reponse' | 'relance',
+  draft: { subject: string; body: string; checks: string[] },
+) {
+  await database.delete(leadMessages).where(and(
+    eq(leadMessages.teamId, teamId), eq(leadMessages.leadId, leadId), eq(leadMessages.kind, 'draft'),
+  ));
+  const [message] = await database.insert(leadMessages).values({
+    teamId, leadId, kind: 'draft', subject: draft.subject, body: draft.body,
+    aiGenerated: true, isFollowUp: mode === 'relance', checks: draft.checks,
+  }).returning();
+  if (!message) throw new Error('Le brouillon IA n’a pas été enregistré.');
+  return message;
+}
+
 
 /**
  * Mémoire de l'IA : compile automatiquement l'historique du prestataire (demandes, messages, issues)
@@ -176,7 +198,7 @@ export async function createAiDraft(
       getLeadMessages(team.id, lead.id),
       buildKnowledgeText(team.id),
       activeInstructions(db, team.id).catch(() => []),
-      buildMemoryContext({ teamId: team.id, leadId: lead.id, query: lead.message ?? undefined, limit: 12 }, db).catch((error) => {
+      draftMemoryContext(team.id, lead.id, lead.message ?? undefined, db).catch((error) => {
         console.error('Contexte mémoire IA', error);
         return null;
       }),
@@ -202,11 +224,7 @@ export async function createAiDraft(
     }));
     if (!result.ok) return { ok: false, error: result.error };
     const { draft } = result;
-    await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
-    await db.insert(leadMessages).values({
-      teamId: team.id, leadId: lead.id, kind: 'draft', subject: draft.subject, body: draft.body,
-      aiGenerated: true, isFollowUp: mode === 'relance',
-    });
+    await persistAiDraft(db, team.id, lead.id, mode, draft);
     usageRetained = true;
     return { ok: true, checks: draft.checks, subject: draft.subject, body: draft.body, plan: draft.plan, autoSendAllowed: result.autoSendAllowed };
   } finally {

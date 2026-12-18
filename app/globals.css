@@ -76,7 +76,7 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   /* Une seule police : les titres utilisent la même que le texte. */
-  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-clash), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -124,4 +124,25 @@
 
 @layer utilities {
   .text-balance { text-wrap: balance; }
+}
+
+/* Aumatly motion system: short cinematic reveals, GPU-friendly transforms, reduced-motion safe. */
+@keyframes aumatly-reveal {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(.985); filter: blur(7px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+@keyframes aumatly-logo-in {
+  0% { opacity: 0; transform: scale(.68) rotate(-12deg); }
+  65% { opacity: 1; transform: scale(1.08) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes aumatly-logo-out {
+  to { opacity: 0; transform: scale(.72) rotate(12deg); filter: blur(3px); }
+}
+.brand-mark { transform-origin: center; animation: aumatly-logo-in 720ms cubic-bezier(.16, 1, .3, 1) both; }
+.brand-link:active .brand-mark { animation: aumatly-logo-out 180ms ease-in both; }
+.agent-card-enter { animation: aumatly-reveal 660ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--agent-index, 0) * 55ms); }
+.agent-card-enter:hover { transform: translate3d(0, -4px, 0); border-color: color-mix(in srgb, var(--tactile-blue) 34%, var(--border)); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
