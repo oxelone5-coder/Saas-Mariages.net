@@ -246,10 +246,10 @@
 
 
 ## État après transitions persistées du Mission Engine — 2026-12-18
-- Le commit `1d7f7cd` est publié sur `origin/agents/aumatly-l12-mission-temporal-2026-12-18` dans le fork `oxelone5-coder/Saas-Mariages.net`; aucun push vers `upstream`.
+- Le commit `1d7f7cd` (raccordement Temporal fail-closed) et le lot de transitions `8f0c51c` sont publiés sur `agents/aumatly-l12-mission-temporal-2026-12-18` dans le fork `oxelone5-coder/Saas-Mariages.net`; aucun push vers `upstream`.
 - `lib/control/contracts.ts` dérive les statuts mission/tâche des constantes DB, et rejette les anciennes valeurs `waiting`/`queued`.
 - `lib/missions/service.ts` fournit le claim CAS, la création idempotente de tentatives, la terminaison de tentative, le retry borné avec disponibilité différée et le déblocage transactionnel des dépendances avec événement Outbox.
 - Tests PGlite `tests/mission-engine.server.ts` : 7/7 PASS, dont course simultanée de claims, transitions nominales, team-scope, retries et statuts de handoff. `npm run typecheck` PASS.
 - `npm run gates` : code 0; 306 tests applicatifs PASS, 1 ignoré déclaré, 41 tests connecteur PASS, build et migrations PASS; G3, G5, G6, G7 et G8 exécutées. Recette manuelle séparée.
-- Le diff complet a été relu et `git diff --check` passe. Le commit et le push de ce lot restent à faire sur la branche dédiée.
+- Le diff complet a été relu et `git diff --check` passe. Le commit `8f0c51c` est poussé sur la branche dédiée; la mise à jour documentaire de clôture est enregistrée dans le commit suivant.
 - Limite : `runMissionActivity` n’appelle pas ces opérations et bloque toujours faute de handler métier enregistré. L’exécution agentique, la concurrence du chemin complet, l’annulation et la reprise Temporal ne sont pas validées.

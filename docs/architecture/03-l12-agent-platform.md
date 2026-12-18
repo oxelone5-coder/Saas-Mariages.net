@@ -2,7 +2,7 @@
 
 ## État vérifié au 18 décembre 2026
 
-La branche dédiée `agents/aumatly-l12-mission-temporal-2026-12-18` est publiée sur le fork `oxelone5-coder/Saas-Mariages.net`. Le commit `1d7f7cd` ajoute le point d’entrée Temporal fail-closed et le durcissement des frontières d’exécution. Le lot suivant aligne les statuts et ajoute les transitions de tâches avec tentatives persistées; sa gate complète passe, et sa publication reste à effectuer.
+La branche dédiée `agents/aumatly-l12-mission-temporal-2026-12-18` est publiée sur le fork `oxelone5-coder/Saas-Mariages.net`. Le commit `1d7f7cd` ajoute le point d’entrée Temporal fail-closed et le durcissement des frontières d’exécution. Le commit `8f0c51c` aligne les statuts et ajoute les transitions de tâches avec tentatives persistées; la gate complète passe.
 
 Le runtime et la gateway ne sont pas raccordés à des handlers métier de production dans les fichiers applicatifs explorés. Le registre décrit des capacités; il ne prouve pas leur exécution. La page d’état du dépôt et le présent audit doivent donc distinguer l’infrastructure déclarée des fonctions activées.
 

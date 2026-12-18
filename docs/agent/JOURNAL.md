@@ -237,10 +237,10 @@ Suite : raccorder uniquement des handlers métier réels, puis ajouter les valid
 
 
 ## L12-3/L12-4 — Transitions persistées et statuts alignés — 18 décembre 2026
-- Le commit précédent `1d7f7cd` a été poussé sur la branche dédiée du fork `oxelone5-coder/Saas-Mariages.net`; aucun upstream n’a été utilisé.
+- Le commit précédent `1d7f7cd` est suivi du commit `8f0c51c`, poussé sur la branche dédiée du fork `oxelone5-coder/Saas-Mariages.net`; aucun upstream n’a été utilisé.
 - `contracts.ts` reprend maintenant les constantes de statuts de `schema.ts` au lieu des enums désynchronisés.
 - `service.ts` ajoute le claim CAS d’une tâche ready, sa tentative avec clé d’idempotence, le résultat atomique, le retry différé borné et le déblocage de dépendances dans une transaction Outbox.
 - Les tests PGlite couvrent le team-scope, la répétition d’un claim/résultat, la disponibilité conditionnelle des tâches et les transitions d’acceptation/rejet/complétion des handoffs.
 - Validation : typecheck PASS; `tests/mission-engine.server.ts` 7/7 PASS, avec deux claims simultanés; `npm run gates` code 0. 306 tests applicatifs PASS, 1 ignoré déclaré, 41 tests connecteur PASS, build et migrations PASS; G3, G5, G6, G7 et G8 exécutées.
-- Relecture complète du diff et `git diff --check` : PASS. Le commit et le push de ce lot restent à faire.
+- Relecture complète du diff et `git diff --check` : PASS. Le lot est commité (`8f0c51c`) et publié; cette clôture documentaire est enregistrée dans un commit séparé.
 - Limite explicite : le worker Temporal reste fail-closed faute de handler métier enregistré; aucune tâche agentique n’a été exécutée.
