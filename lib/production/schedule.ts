@@ -52,17 +52,40 @@ function runs(slots: number[], busy: Interval[], needed: number, order: 'latest'
 }
 
 /**
+ * Cherche d'abord une séquence réellement continue dans une même journée.
+ * `workingSlots` est volontairement discontinu entre deux journées : une simple
+ * fenêtre sur son tableau pourrait donc annoncer 3 h de travail sur 15 h
+ * calendaires (soir + lendemain matin).
+ */
+function runsWithinDay(slots: number[], busy: Interval[], needed: number, order: 'latest' | 'earliest'): Interval | null {
+  const groups: number[][] = [];
+  for (const slot of slots) {
+    const previous = groups.at(-1);
+    if (!previous || slot - previous.at(-1)! > SLOT_MS) groups.push([slot]);
+    else previous.push(slot);
+  }
+  const ordered = order === 'latest' ? [...groups].reverse() : groups;
+  for (const group of ordered) {
+    const placed = runs(group, busy, needed, order);
+    if (placed) return placed;
+  }
+  return null;
+}
+
+/**
  * Place une tâche de `minutes` (temps de travail) : le plus tard possible avant `deadline`, hors des créneaux `busy`.
  * Sans échéance, ou s'il ne reste pas assez de temps avant elle : au plus tôt à partir de maintenant.
  */
-export function planBackward(input: { minutes: number; deadline: Date | null; now: Date; busy: Interval[]; hours?: WorkingHours }): Placement {
+export function planBackward(input: { minutes: number; deadline: Date | null; now: Date; busy: Interval[]; hours?: WorkingHours; preferContinuous?: boolean }): Placement {
   const hours = input.hours ?? DEFAULT_HOURS;
   const needed = slotsFor(input.minutes);
   const from = new Date(roundUp(input.now.getTime()));
   if (input.deadline && input.deadline > from) {
     // Au plus près de l'échéance : les 120 derniers jours suffisent presque toujours ; sinon, tout l'intervalle.
     const recent = new Date(Math.max(from.getTime(), input.deadline.getTime() - HORIZON_DAYS * 24 * 3_600_000));
-    const before = runs(workingSlots(recent, input.deadline, hours), input.busy, needed, 'latest')
+    const slots = workingSlots(recent, input.deadline, hours);
+    const before = (input.preferContinuous ? runsWithinDay(slots, input.busy, needed, 'latest') : null)
+      ?? runs(slots, input.busy, needed, 'latest')
       ?? (recent > from ? runs(workingSlots(from, input.deadline, hours), input.busy, needed, 'latest') : null);
     if (before) return { ...before, late: false };
   }
