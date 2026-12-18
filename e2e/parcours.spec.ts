@@ -81,17 +81,25 @@ test('formulaire de contact : refuse un message vide, accepte un vrai message', 
 });
 
 test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ page }) => {
-  // 24 pages compilées à la première visite par le serveur de développement : plus long que le délai par défaut.
+  // Les pages compilées à la première visite peuvent dépasser le délai par défaut du serveur de développement.
   test.setTimeout(360_000);
   await login(page);
   for (const path of [
     '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
     '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/taches', '/dashboard/agenda/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
-    '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/parametres/salutation', '/dashboard/fondateur/paperclip', '/appareil',
+    '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/agents', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/parametres/salutation', '/dashboard/fondateur/paperclip', '/appareil',
     // Écrans venus du PC : sans Google connecté, chacun dit quoi faire au lieu d'afficher des données inventées.
     '/dashboard/clients', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
   ]) {
     await checkPage(page, path);
+  }
+  await page.goto('/dashboard/agents');
+  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  const workspaces = page.getByRole('region', { name: 'Espaces spécialisés' });
+  const workspaceNames = ['Réponses & relances', 'Tri des e-mails', 'Rangement Drive', 'Documents métier', 'Mise en place du profil', 'Préparation de production', 'Assistance Aumatly', 'Assistant IA'];
+  await expect(workspaces.getByRole('heading', { name: /^(?:Réponses & relances|Tri des e-mails|Rangement Drive|Documents métier|Mise en place du profil|Préparation de production|Assistance Aumatly|Assistant IA)$/ })).toHaveCount(8);
+  for (const name of workspaceNames) {
+    await expect(workspaces.getByRole('heading', { name, exact: true })).toBeVisible();
   }
   await page.goto('/dashboard/emails');
   await expect(page.getByRole('heading', { name: 'E-mails', exact: true })).toBeVisible();
@@ -500,7 +508,7 @@ test('page introuvable dans l’espace : une phrase claire, la barre latérale r
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
-test('menu : huit entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
+test('menu : neuf entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
   await login(page);
   const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   // Sur téléphone, le menu est replié derrière le bouton du haut (attendu après chaque navigation, sans deviner).
@@ -516,7 +524,7 @@ test('menu : huit entrées claires, Paramètres rassemble tous les réglages, pa
   };
   await openPhoneMenu();
   const labels = (await menu.getByRole('link').allInnerTexts()).map((text) => text.replace(/\s*\d+$/, '').trim());
-  expect(labels).toEqual(['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Tâches', 'Devis et contrats', 'Tableur', 'Fichiers', 'Paramètres', 'Espace fondateur']);
+  expect(labels).toEqual(['Accueil', 'Demandes', 'E-mails', 'Agents', 'Agenda', 'Tâches', 'Devis et contrats', 'Tableur', 'Fichiers', 'Paramètres', 'Espace fondateur']);
 
   await menu.getByRole('link', { name: 'Paramètres' }).click();
   await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();

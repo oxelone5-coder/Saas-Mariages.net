@@ -784,3 +784,11 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   `npm test` passe 298 tests applicatifs et 41 tests connecteur, avec 1 test Temporal ignoré faute de
   `TEMPORAL_TEST_ADDRESS`. La cartographie des huit agents et les repères d’interface d’observabilité sont consignés
   dans `docs/architecture/REPRISE-2026-12-18.md`. Aucun test externe ni déploiement n’a eu lieu.
+- 2026-12-18 — Espace Agents dans Aumatly : entrée principale au tableau de bord, huit rôles spécialisés, activité
+  réelle des exécutions filtrée sur l’espace, et destinations vers les outils métier existants. Le hub ne lance pas
+  d’action et ne duplique ni `runAgent` ni les permissions. Validations : typecheck réussi; tests ciblés, 12/12;
+  `npm test`, 298 réussis et 1 ignoré faute de `TEMPORAL_TEST_ADDRESS`; connecteur, 41/41. La suite E2E complète
+  a terminé avec 47 succès, 2 échecs dus au sélecteur qui comptait aussi les sous-titres « Périmètre »; sélecteur
+  corrigé, parcours prestataire relancé sur ordinateur et téléphone, 2/2 réussis. Les interfaces métier détaillées
+  restent dans leurs modules d’origine : le hub centralise les accès et les traces, pas encore les outils eux-mêmes.
+  La consolidation visuelle complète par agent — dont l’intégration du chat IA — reste une suite de travail.

@@ -14,7 +14,7 @@ export { NAVIGATION, SETTINGS };
 
 /*
  * Toutes les pages de l'espace sont rattachées au menu (navigation.ts) :
- * '/dashboard', '/dashboard/taches', '/dashboard/rapports', '/dashboard/demandes', '/dashboard/clients', '/dashboard/emails',
+ * '/dashboard', '/dashboard/taches', '/dashboard/rapports', '/dashboard/demandes', '/dashboard/clients', '/dashboard/emails', '/dashboard/agents',
  * '/dashboard/agenda', '/dashboard/tarifs', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents',
  * '/dashboard/tableur', '/dashboard/parametres', '/dashboard/profil', '/dashboard/automatisations', '/dashboard/modeles',
  * '/dashboard/equipe', '/dashboard/abonnement', '/dashboard/export', '/dashboard/activite', '/dashboard/compte',
@@ -30,7 +30,7 @@ export type SidebarProps = {
   hiddenSettings?: string[];
 };
 
-/** Menu de l'espace : huit entrées claires, puis Paramètres. Le compte est en haut à droite (avatar). */
+/** Menu de l'espace : neuf entrées claires, puis Paramètres. Le compte est en haut à droite (avatar). */
 export function Sidebar({ counters, isAdmin = false, mobileExtra = null, hiddenSettings = [] }: SidebarProps) {
   const pathname = usePathname() ?? '';
   const [open, setOpen] = useState(false);

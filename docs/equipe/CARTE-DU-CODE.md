@@ -6,6 +6,7 @@ corriger dès qu'un module bouge. Le détail des conventions est dans `CLAUDE.md
 | Sujet | Où regarder |
 | --- | --- |
 | Pages de l'espace prestataire | `app/(app)/dashboard/` (une page par dossier ; Paramètres dans `parametres/`) |
+| Hub des workspaces d’agents | `app/(app)/dashboard/agents/` ; descriptions et destinations métier dans `lib/agents/workspaces.ts` ; activité depuis `agent_runs` |
 | Composants d'interface | `components/app/` (métier), `components/ui/` (primitives ; `button`, `badge`, `dropdown-menu` sont celles du fondateur) |
 | Demandes, réponses, relances | `lib/leads/` (`service.ts` : arrivée d'une demande, envoi, relances) |
 | Automatisations et Journal | `lib/automations/` (catalogue, avertissements versionnés, service), `app/(app)/dashboard/activite/` |

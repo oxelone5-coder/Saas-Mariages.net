@@ -1,5 +1,5 @@
 import {
-  CalendarDays, FileSignature, FolderOpen, Inbox, LayoutDashboard, ListChecks, Mail, Settings, Table2, type LucideIcon,
+  Bot, CalendarDays, FileSignature, FolderOpen, Inbox, LayoutDashboard, ListChecks, Mail, Settings, Table2, type LucideIcon,
 } from 'lucide-react';
 
 export type Counter = 'newLeads' | 'mailsToReview' | 'todo' | 'tasks';
@@ -18,7 +18,7 @@ export type NavItem = {
 };
 
 /**
- * Le menu : huit entrées, une par besoin du prestataire. Les pages sœurs (rapports de l'accueil, clients des demandes,
+ * Le menu : neuf entrées, une par besoin du prestataire. Les pages sœurs (rapports de l'accueil, clients des demandes,
  * contrats des devis, documents des fichiers) sont des onglets soulignés en haut de la page.
  */
 export const NAVIGATION: NavItem[] = [
@@ -32,6 +32,7 @@ export const NAVIGATION: NavItem[] = [
     tabs: [{ href: '/dashboard/demandes', label: 'Demandes' }, { href: '/dashboard/clients', label: 'Clients' }],
   },
   { href: '/dashboard/emails', label: 'E-mails', icon: Mail, counter: 'mailsToReview' },
+  { href: '/dashboard/agents', label: 'Agents', icon: Bot },
   { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
   // L'ancienne adresse sous l'Agenda affiche la même page (sans redirection : pas de boucle avec l'ancienne 308).
   { href: '/dashboard/taches', label: 'Tâches', icon: ListChecks, counter: 'tasks', also: ['/dashboard/agenda/taches'] },

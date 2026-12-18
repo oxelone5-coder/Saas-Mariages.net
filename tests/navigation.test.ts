@@ -8,8 +8,9 @@ const entry = (label: string) => {
   return item;
 };
 
-test('menu : huit entrées, dans l’ordre de la spécification', () => {
-  assert.deepEqual(NAVIGATION.map((item) => item.label), ['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Tâches', 'Devis et contrats', 'Tableur', 'Fichiers']);
+test('menu : neuf entrées, dont les espaces Agents, dans l’ordre de la spécification', () => {
+  assert.deepEqual(NAVIGATION.map((item) => item.label), ['Accueil', 'Demandes', 'E-mails', 'Agents', 'Agenda', 'Tâches', 'Devis et contrats', 'Tableur', 'Fichiers']);
+  assert.equal(entry('Agents').href, '/dashboard/agents');
 });
 
 test('menu : Tâches et Tableur ont leur entrée ; Agenda sans onglets ; Fichiers sans onglet Tableaux', () => {
@@ -26,6 +27,7 @@ test('menu : l’entrée la plus précise s’allume (ancienne adresse des tâch
   assert.equal(sectionOf('/dashboard/agenda/taches')?.label, 'Tâches');
   assert.equal(sectionOf('/dashboard/taches')?.label, 'Tâches');
   assert.equal(sectionOf('/dashboard/agenda')?.label, 'Agenda');
+  assert.equal(sectionOf('/dashboard/agents')?.label, 'Agents');
   assert.equal(sectionOf('/dashboard/tableur')?.label, 'Tableur');
   assert.equal(sectionOf('/dashboard/documents/12')?.label, 'Fichiers');
   assert.equal(sectionOf('/dashboard/clients/3')?.label, 'Demandes');

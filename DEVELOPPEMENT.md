@@ -44,7 +44,8 @@ Le lanceur télécharge la nouvelle version (`git pull`) sans jamais poser de qu
 | Agenda (mois, semaine, jour ; conflits de dates ; création et modification dans Google) | `app/(app)/dashboard/agenda/`, `components/app/agenda-calendar.tsx`, `lib/calendar/google.ts` |
 | Devis Word et tarifs Google Sheets | `lib/quotes/`, `app/(app)/dashboard/tarifs/` |
 | Export CSV de l’espace | `app/api/export/route.ts`, `lib/export/csv.ts` |
-| Menu latéral : six entrées (Accueil, Demandes, E-mails, Agenda, Devis et contrats, Fichiers) puis Paramètres ; compteurs réels | `components/app/navigation.ts` (entrées et onglets), `components/app/sidebar.tsx` |
+| Menu latéral : neuf entrées dont Agents, puis Paramètres ; compteurs réels | `components/app/navigation.ts` (entrées et onglets), `components/app/sidebar.tsx` |
+| Hub des huit espaces spécialisés (activité par prestataire et accès aux outils métier) | `app/(app)/dashboard/agents/`, descriptions et destinations dans `lib/agents/workspaces.ts` |
 | Onglets des pages sœurs (Tâches et Rapports dans l’accueil, Couples dans Demandes, Contrats dans Devis, Documents et Tableur dans Fichiers, réglages dans Paramètres) | `components/app/section-tabs.tsx`, entrées `tabs` de `navigation.ts` |
 | Paramètres : tous les réglages au même endroit, avec leur état réel | `app/(app)/dashboard/parametres/page.tsx` |
 | Barre du haut (recherche, état Google, montant signé) | `app/(app)/dashboard/layout.tsx` |
@@ -481,4 +482,3 @@ chemins propres au PC (`C:/Users/axelc/...`).
 | Worker Cline | `temporal-cline/` |
 
 Avant de les relancer : relire leurs modifications avant tout commit, comme celles d'un développeur.
-
