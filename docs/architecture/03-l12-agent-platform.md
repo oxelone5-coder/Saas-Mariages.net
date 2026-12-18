@@ -18,7 +18,7 @@ La gateway exige un `ToolIsolationExecutor` pour toute écriture et échoue ferm
 
 Les migrations additives `0039` et `0040` créent la persistance des missions, des tâches, des dépendances et des handoffs. Les services métier écrivent leurs événements dans l’Outbox.
 
-Le dispatcher démarre `missionWorkflow`, exporté depuis `temporal/workflows.ts`, avec `runMissionActivity`. Sans handler métier enregistré, cette activité bloque la mission et ses tâches sans produire de résultat. `lib/missions/service.ts` ajoute l’acquisition CAS, les tentatives persistées, les reprises bornées et la readiness transactionnelle; ces fonctions ne sont pas encore invoquées par l’activité. PGlite teste les transitions et handoffs courants, mais pas encore leur concurrence réelle ni leur intégration au workflow complet.
+Le dispatcher démarre `missionWorkflow`, exporté depuis `temporal/workflows.ts`, avec `runMissionActivity`. Aucun handler de tâche n’est enregistré; cette activité bloque donc la mission sans produire de résultat. `prepareLeadDraft` est une capacité métier existante via `runAgent`, mais n’est pas raccordée au dispatch. `lib/missions/service.ts` ajoute l’acquisition CAS, les tentatives persistées, les reprises bornées et la readiness transactionnelle; ces fonctions ne sont pas encore invoquées par l’activité. Un claim répété avec la même clé renvoie la tentative en cours et ne prouve pas qu’un seul processus détient l’exécution. Il faut un protocole de lease/fencing ou équivalent avant le branchement Temporal.
 
 Les schémas de statuts de `lib/control/contracts.ts` sont alignés sur les constantes de `lib/db/schema.ts`. Le chemin d’exécution métier, l’annulation et les courses de concurrence restent à valider avant d’afficher une mission comme exécutable.
 

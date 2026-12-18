@@ -18,7 +18,10 @@ Les schémas de statuts de `lib/control/contracts.ts` dérivent maintenant des c
 
 - Brancher un handler métier réellement disponible via le runtime partagé et `runAgent`, sans créer un second moteur d’exécution.
 - Appeler les opérations de réservation et de résultat depuis les activités Temporal, avec identifiants d’idempotence stables.
+- Définir une propriété exclusive de détention (lease/fencing token ou protocole équivalent) : un claim répété avec la même clé renvoie actuellement la tentative `running`, sans distinguer une reprise après crash d’une activité encore active.
 - Ajouter les tests de crash/reprise Temporal et d’annulation, puis couvrir les courses sur le chemin complet.
 - Définir le traitement des tâches déjà en cours lors d’une annulation et l’arbitrage de plusieurs résultats concurrents.
+
+`prepareLeadDraft` (`lib/leads/workflow-ops.ts`) est une capacité métier réelle qui passe par `createAiDraft` et `draftWithControl`/`runAgent`. Elle n’est pas enregistrée comme handler de tâche. Sa clé et la persistance du résultat doivent être raccordées au protocole de détention avant usage par une mission.
 
 `npm run typecheck` passe. `npm run gates` termine avec le code 0 : 306 tests applicatifs PASS, 1 ignoré déclaré, 41 tests connecteur PASS, build et migrations PASS; G3, G5, G6, G7 et G8 sont exécutées. L’absence de handler métier signifie que les missions ne sont pas opérationnelles.

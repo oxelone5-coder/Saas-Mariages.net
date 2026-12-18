@@ -253,3 +253,4 @@
 - `npm run gates` : code 0; 306 tests applicatifs PASS, 1 ignoré déclaré, 41 tests connecteur PASS, build et migrations PASS; G3, G5, G6, G7 et G8 exécutées. Recette manuelle séparée.
 - Le diff complet a été relu et `git diff --check` passe. Le commit `8f0c51c` est poussé sur la branche dédiée; la mise à jour documentaire de clôture est enregistrée dans le commit suivant.
 - Limite : `runMissionActivity` n’appelle pas ces opérations et bloque toujours faute de handler métier enregistré. L’exécution agentique, la concurrence du chemin complet, l’annulation et la reprise Temporal ne sont pas validées.
+- Audit de poursuite : `prepareLeadDraft` est une capacité existante via `runAgent`, mais aucun adaptateur de tâche mission ne l’enregistre. Le claim répété avec la même clé restitue une tentative `running` et ne distingue pas encore le replay d’une seconde activité active; définir un lease/fencing ou une garantie équivalente avant le raccordement.
