@@ -181,3 +181,11 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Validation : tests ciblés 5/5 PASS; `npm run typecheck` PASS; `npm test` PASS (298 applicatifs, 1 ignoré explicite, 41 connecteur).
 - Effets externes : aucun fournisseur, e-mail, paiement ou déploiement déclenché.
 - Retour arrière : revert du commit du lot; les fondations L10/L11 et les tables de contrôle existantes restent inchangées.
+
+## Lot L12-2 — Agent Runtime commun
+- Ajout de `lib/control/runtime.ts` : discovery par agent, chargement de skills, outils autorisés, contexte mission/tâche et mémoire injectable.
+- L’exécution reste centralisée par `runAgent` : budgets, idempotence, kill switch, escalades et `agent_runs`/`agent_steps` sont conservés.
+- Ajout de `tests/control-runtime.test.ts` : identité fonctionnelle des agents, mémoire team-scoped, refus d’approbation humaine et versionnement des skills.
+- Aucun scheduler, aucune migration et aucun accès fournisseur introduits; les handlers métier seront raccordés via la future Tool Infrastructure L12-5.
+- Documentation : `docs/implementation/12-l12-2-agent-runtime.md`.
+- Validation intermédiaire : 9 tests ciblés PASS, typecheck PASS.

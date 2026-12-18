@@ -190,3 +190,11 @@
 - Aucun doublon d’agent, aucune migration et aucun scheduler secondaire introduits. La persistance durable des missions est volontairement reportée après validation du schéma et des benchmarks.
 - Tests L12 ciblés : 5/5 PASS. Typecheck : PASS. Suite officielle : 298 tests applicatifs PASS, 1 ignoré explicite, 41 tests connecteur PASS.
 - Prochaine étape : revue du contrat puis lot L12-2 avec persistance additive, Outbox transactionnelle et activité Temporal, sans accès direct à PostgreSQL depuis les workflows.
+
+## État après L12-2 — Agent Runtime commun — 2026-12-18
+- Ajout de `lib/control/runtime.ts`, environnement commun réutilisant obligatoirement `runAgent`.
+- Le runtime découvre les skills et outils propres à chaque agent, construit un contexte team-scoped et charge une mémoire injectée avec provenance et avertissements.
+- Les handlers de skills et d’outils sont injectés : aucun accès réseau ou base n’est imposé au runtime; les services Aumatly restent les propriétaires des règles métier.
+- Les outils sont revalidés à l’exécution selon l’autonomie effective et l’approbation humaine explicite.
+- Tests ciblés L12-1/L12-2 : 9/9 PASS. Typecheck : PASS.
+- Prochaine étape : gates complètes puis raccordement progressif aux outils métier et préparation de L12-3 Mission Engine.
