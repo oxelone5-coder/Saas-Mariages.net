@@ -176,3 +176,9 @@
 - Couverture : test dédié de 180 minutes ; 8/8 tests du planificateur PASS ; typecheck PASS.
 - Suite officielle : 298 tests applicatifs PASS, 1 ignoré volontairement, 41 tests connecteur PASS, aucun échec.
 - Gate complète à relancer avant commit et intégration dans `main`.
+
+## Clôture technique L10 — main intégrée
+- Fusion `b6ae62b` poussée sur `main` après gate G0-G8 verte.
+- Recette finale `npm run e2e` sur `main` : 49 PASS, 1 ignoré volontairement, aucun échec.
+- Les deux branches et leurs références distantes sont alignées ; arbre local propre.
+- L11 externe reste explicitement séparé : secrets réels, fournisseurs, Temporal distant, Stripe test, restauration réelle, charge et déploiement nécessitent un environnement autorisé et ne sont pas prétendus réalisés.

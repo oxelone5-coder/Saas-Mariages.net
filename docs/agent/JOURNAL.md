@@ -166,3 +166,8 @@ Format : une entrée par lot / commit cohérent. Checklist 20.4 cochée à chaqu
 - Suite officielle `npm test` après correction : 298 tests applicatifs PASS, 1 ignoré volontairement, puis 41 tests connecteur PASS, 0 échec.
 - Aucun fournisseur externe, e-mail réel, paiement ou déploiement déclenché.
 - Prochaine étape : `npm run gates` complet, puis commit/push et intégration contrôlée dans `main` si toutes les gates restent vertes.
+
+## Recette finale sur main — 2026-12-18
+- Après fusion `b6ae62b`, `npm run e2e` : 49 tests PASS sur 50, 1 test ignoré volontairement (duplication du scénario multi-appareils téléphone ; scénario exécuté avec succès dans le projet ordinateur avec second contexte téléphone).
+- `main` local et `origin/main` sont alignés sur `b6ae62b`; `aumatly/transform-v3` et son remote sont alignés sur `d0f08dc`; l’arbre de travail est propre.
+- La gate G0-G8, la suite `npm test`, le typecheck, le build inclus dans la gate et la recette E2E sont validés. Les vérifications externes listées dans les runbooks restent volontairement non réalisées sans accès production ni autorisation de déploiement.
