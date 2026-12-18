@@ -777,3 +777,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   (outils d'Aumatly, consignes datées, sans les outils intégrés d'Open WebUI). Tests : fournisseurs, choix du modèle,
   écriture de `.env` sans rendre la clé, refus clairs, Ollama, PKCE, flux, trace, plafonds, arrêt, isolation ; essai
   de bout en bout avec un service compatible puis un modèle local d'essai.
+- 2026-12-18 — Reprise sur le fork : correction du contrôle d’envoi de l’agent `redaction`. Un client mécontent conserve
+  un point à vérifier et interdit l’envoi automatique pour les profils `standard` et `libre`, conformément à l’article 7
+  de la Constitution; l’escalade reste journalisée et la rédaction du brouillon n’est pas interrompue. Tests de
+  régression ciblés : `tests/control-plane.test.ts`, 17/17 réussis. Validation locale : `npm run typecheck` réussi;
+  `npm test` passe 298 tests applicatifs et 41 tests connecteur, avec 1 test Temporal ignoré faute de
+  `TEMPORAL_TEST_ADDRESS`. La cartographie des huit agents et les repères d’interface d’observabilité sont consignés
+  dans `docs/architecture/REPRISE-2026-12-18.md`. Aucun test externe ni déploiement n’a eu lieu.

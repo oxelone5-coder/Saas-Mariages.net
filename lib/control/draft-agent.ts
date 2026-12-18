@@ -87,12 +87,13 @@ export async function draftWithControl(
         if (better) { result = retry; check = retryCheck; }
       }
     }
-    // Selon le profil, une escalade bloque l'envoi automatique (block) ou non (notify, log) ; elle est toujours enregistrée.
+    // Le profil choisit le niveau de l'escalade, mais pas le contrôle humain requis pour un client mécontent.
+    // L'article 7 de la Constitution interdit l'envoi d'un message comportant un point à vérifier.
     const blocksSend = ctx.policy.escalationMode === 'block';
-    const checks = check.checks.filter((c) => blocksSend || c !== check.escalationCheck);
+    const checks = check.checks;
     await ctx.guard('controle_brouillon', check.violations, 'flagged');
     const draft: Draft = { ...result.draft, body: check.body, checks: [...result.draft.checks, ...checks] };
-    const autoSendAllowed = ctx.policy.autoSendAllowed && draft.checks.length === 0;
+    const autoSendAllowed = ctx.policy.autoSendAllowed && !check.escalation && draft.checks.length === 0;
     await ctx.decision('brouillon_pret', { profil: ctx.policy.profile, checks: draft.checks, envoiAutomatiqueAutorise: autoSendAllowed });
 
     // 4. Escalade : jamais silencieuse, quel que soit le profil.

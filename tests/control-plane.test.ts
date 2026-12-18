@@ -164,19 +164,36 @@ test('profil prudent (par défaut) : jamais d’envoi sans validation', async ()
   assert.equal((await currentPolicy(store, 'redaction')).profile, 'prudent');
 });
 
-test('profil standard : envoi possible si rien n’est à vérifier ; escalade qui prévient sans bloquer', async () => {
+test('profil standard : envoi possible si rien n’est à vérifier ; l’escalade laisse rédiger mais interdit l’envoi automatique', async () => {
   const { db, store, teamA } = await setup();
   await store.ensureAgent({ name: 'redaction', role: 'x', maxAutonomy: 'L2', promptVersion: 1 });
   assert.equal(await store.setProfile('redaction', 'standard'), true);
+  assert.equal((await currentPolicy(store, 'redaction')).escalationMode, 'notify');
   const clean = await draftWithControl(store, leadArgs(teamA, 's1'), async () => okDraft('Bonjour.'));
   assert.equal(clean.ok && clean.autoSendAllowed, true);
   // Un montant inventé reste un point à vérifier : pas d'envoi, quel que soit le profil.
   const priced = await draftWithControl(store, leadArgs(teamA, 's2'), async () => okDraft('Comptez 9 999 €.'));
   assert.equal(priced.ok && priced.autoSendAllowed, false);
-  // Mécontentement : l'escalade est enregistrée (jamais silencieuse) mais ne bloque plus.
+  // L'escalade n'interrompt pas la rédaction, mais interdit l'envoi automatique.
   const unhappy = await draftWithControl(store, leadArgs(teamA, 's3', { lastReceived: 'Nous sommes déçus.' }), async () => okDraft('Bonjour.'));
   assert.equal(unhappy.ok && unhappy.escalated, true);
-  assert.equal(unhappy.ok && unhappy.autoSendAllowed, true);
+  assert.equal(unhappy.ok && unhappy.autoSendAllowed, false);
+  assert.equal(unhappy.ok && unhappy.draft.checks.some((check) => /mécontent/i.test(check)), true);
+  const [escalation] = await db.select().from(schema.escalations);
+  assert.equal(escalation!.priority, 'warn');
+});
+
+test('profil libre : une escalade conserve le contrôle humain même quand le mode est log', async () => {
+  const { db, store, teamA } = await setup();
+  await store.ensureAgent({ name: 'redaction', role: 'x', maxAutonomy: 'L2', promptVersion: 1 });
+  assert.equal(await store.setProfile('redaction', 'libre'), true);
+  assert.equal((await currentPolicy(store, 'redaction')).escalationMode, 'log');
+  const result = await draftWithControl(store, leadArgs(teamA, 'l-escalade', {
+    lastReceived: 'Nous sommes très mécontents et demandons un remboursement.',
+  }), async () => okDraft('Bonjour.'));
+  assert.equal(result.ok && result.escalated, true);
+  assert.equal(result.ok && result.autoSendAllowed, false);
+  assert.equal(result.ok && result.draft.checks.some((check) => /mécontent/i.test(check)), true);
   const [escalation] = await db.select().from(schema.escalations);
   assert.equal(escalation!.priority, 'warn');
 });

@@ -128,7 +128,7 @@ export type DraftCheck = {
   /** Points ajoutés à la liste « à vérifier » du prestataire (tout point bloque l'envoi automatique). */
   checks: string[];
   escalation: EscalationReason | null;
-  /** Le point à vérifier ajouté par l'escalade (retiré si le profil ne bloque pas sur escalade). */
+  /** Le point à vérifier ajouté à la liste lors d'une escalade pour mécontentement. */
   escalationCheck: string | null;
   /** Consignes de correction pour une seconde rédaction (problèmes que l'IA peut réparer elle-même). */
   corrections: string[];
