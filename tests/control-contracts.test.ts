@@ -9,7 +9,7 @@ const basePlan = (): any => ({
     idempotencyKey: 'mission-key-123', agent: { name: 'redaction', version: 3 }, metadata: {},
   },
   tasks: [{
-    id: 'task_l12-demo01', missionId: 'mission_l12-demo01', teamId: 7, title: 'Rédiger', status: 'queued',
+    id: 'task_l12-demo01', missionId: 'mission_l12-demo01', teamId: 7, title: 'Rédiger', status: 'ready',
     assignedAgent: { name: 'redaction', version: 3 }, dependsOn: [], input: {},
   }],
   handoffs: [],

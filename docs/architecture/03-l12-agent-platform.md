@@ -2,7 +2,7 @@
 
 ## État vérifié au 18 décembre 2026
 
-La branche `aumatly/transform-v4` contient un registre de contrats, un runtime commun, la persistance des missions, les handoffs et une gateway d’outils. Les huit identités historiques restent définies dans `lib/control/runner.ts` et passent par `runAgent`. La branche locale `agents/aumatly-l12-mission-temporal-2026-12-18` durcit les frontières d’exécution et ajoute le point d’entrée Temporal fail-closed. Ses changements ne sont pas committés ni publiés.
+La branche dédiée `agents/aumatly-l12-mission-temporal-2026-12-18` est publiée sur le fork `oxelone5-coder/Saas-Mariages.net`. Le commit `1d7f7cd` ajoute le point d’entrée Temporal fail-closed et le durcissement des frontières d’exécution. Le lot suivant aligne les statuts et ajoute les transitions de tâches avec tentatives persistées; sa gate complète passe, et sa publication reste à effectuer.
 
 Le runtime et la gateway ne sont pas raccordés à des handlers métier de production dans les fichiers applicatifs explorés. Le registre décrit des capacités; il ne prouve pas leur exécution. La page d’état du dépôt et le présent audit doivent donc distinguer l’infrastructure déclarée des fonctions activées.
 
@@ -18,9 +18,9 @@ La gateway exige un `ToolIsolationExecutor` pour toute écriture et échoue ferm
 
 Les migrations additives `0039` et `0040` créent la persistance des missions, des tâches, des dépendances et des handoffs. Les services métier écrivent leurs événements dans l’Outbox.
 
-Le dispatcher démarre désormais `missionWorkflow`, exporté depuis `temporal/workflows.ts`, avec l’activité `runMissionActivity`. Sans handler métier enregistré, l’activité bloque la mission et les tâches sans résultat. Le test Temporal couvre cet export et la propagation du résultat; PGlite couvre le refus team-scoped et l’idempotence du blocage. Les handlers agents, l’exécution des tentatives, la concurrence, la reprise, l’annulation et les transitions de handoff restent à implémenter avant d’afficher une mission comme exécutable.
+Le dispatcher démarre `missionWorkflow`, exporté depuis `temporal/workflows.ts`, avec `runMissionActivity`. Sans handler métier enregistré, cette activité bloque la mission et ses tâches sans produire de résultat. `lib/missions/service.ts` ajoute l’acquisition CAS, les tentatives persistées, les reprises bornées et la readiness transactionnelle; ces fonctions ne sont pas encore invoquées par l’activité. PGlite teste les transitions et handoffs courants, mais pas encore leur concurrence réelle ni leur intégration au workflow complet.
 
-Les schémas de `lib/control/contracts.ts` et les statuts de `lib/db/schema.ts` divergent. Leur alignement fait partie des critères d’acceptation de L12-3/L12-4.
+Les schémas de statuts de `lib/control/contracts.ts` sont alignés sur les constantes de `lib/db/schema.ts`. Le chemin d’exécution métier, l’annulation et les courses de concurrence restent à valider avant d’afficher une mission comme exécutable.
 
 ## Interfaces et visualisations
 

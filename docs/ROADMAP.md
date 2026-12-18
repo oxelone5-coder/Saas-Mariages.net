@@ -779,3 +779,5 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   de bout en bout avec un service compatible puis un modèle local d'essai.
 
 - 2026-12-18 — L12-3, premier raccordement Temporal fail-closed : workflow de mission exporté, activité enregistrée, identifiant stable; mission et tâches sont bloquées explicitement tant que les handlers métiers ne sont pas raccordés. Tests PGlite/Temporal et gate complète PASS (code 0). L’exécution effective des agents, les tentatives, la reprise et l’annulation restent à livrer.
+
+- 2026-12-18 — L12-3/L12-4, transitions persistées validées : statuts de contrat alignés sur PostgreSQL; opérations transactionnelles de claim CAS, tentatives idempotentes, reprises bornées et readiness Outbox; tests PGlite des handoffs acceptés/rejetés/complétés et d’une course de claims simultanés. Typecheck et tests ciblés 7/7 PASS. `npm run gates` code 0 : 306 tests applicatifs PASS, 1 ignoré déclaré, 41 tests connecteur PASS, build et migrations PASS; G3, G5, G6, G7 et G8 exécutées. Les activités Temporal ne raccordent toujours aucun handler métier.

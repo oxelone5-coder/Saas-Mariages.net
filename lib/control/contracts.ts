@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AGENT_DEFINITIONS, type AgentDefinition, type AgentName } from './runner';
-import { AUTONOMY_LEVELS, type AutonomyLevel } from '../db/schema';
+import { AUTONOMY_LEVELS, MISSION_STATUSES, MISSION_TASK_STATUSES, type AutonomyLevel, type MissionStatus as DbMissionStatus, type MissionTaskStatus as DbMissionTaskStatus } from '../db/schema';
 
 export const AGENT_NAMES = Object.keys(AGENT_DEFINITIONS) as AgentName[];
 
@@ -42,8 +42,8 @@ export const AgentRegistryEntrySchema = z.object({
 }).strict();
 export type AgentRegistryEntry = z.infer<typeof AgentRegistryEntrySchema>;
 
-export const MissionStatusSchema = z.enum(['planned', 'running', 'waiting', 'succeeded', 'failed', 'cancelled']);
-export type MissionStatus = z.infer<typeof MissionStatusSchema>;
+export const MissionStatusSchema = z.enum(MISSION_STATUSES);
+export type MissionStatus = DbMissionStatus;
 
 export const MissionSchema = z.object({
   id: z.string().regex(/^mission_[a-zA-Z0-9_-]{8,100}$/),
@@ -57,8 +57,8 @@ export const MissionSchema = z.object({
 }).strict();
 export type Mission = z.infer<typeof MissionSchema>;
 
-export const TaskStatusSchema = z.enum(['queued', 'running', 'blocked', 'succeeded', 'failed', 'cancelled']);
-export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+export const TaskStatusSchema = z.enum(MISSION_TASK_STATUSES);
+export type TaskStatus = DbMissionTaskStatus;
 
 export const MissionTaskSchema = z.object({
   id: z.string().regex(/^task_[a-zA-Z0-9_-]{8,100}$/),

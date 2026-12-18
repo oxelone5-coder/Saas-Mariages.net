@@ -2,14 +2,17 @@
 
 ## État réel
 
-La table `agent_handoffs` et `lib/missions/handoffs.ts` implémentent les transferts persistés entre agents. Les opérations vérifient l’équipe, la mission et la tâche. Elles appliquent une clé d’idempotence, imposent des transitions bornées et publient leurs événements dans l’Outbox transactionnelle.
+`agent_handoffs` et `lib/missions/handoffs.ts` persistent les délégations entre agents. Les mutations vérifient l’équipe, la mission et la tâche, appliquent les transitions autorisées et publient leurs événements dans l’Outbox.
 
-Le dispatcher démarre maintenant le workflow `missionWorkflow`, qui appelle `runMissionActivity`. Les données de handoff restent persistées, mais aucun handler ne relie encore les tâches ni les handoffs au runtime commun ou aux capacités métiers des huit agents. En l’absence de handler, l’activité bloque explicitement les tâches.
+Le test PGlite vérifie l’acceptation suivie de la complétion, le rejet, l’isolation d’équipe et les transitions interdites. Ces transferts sont persistés, mais aucun handler ne les relie encore au runtime partagé ou aux capacités métier des huit agents.
+
+`missionWorkflow` démarre son activité, mais celle-ci bloque les missions si aucun handler métier n’est enregistré. Il n’y a pas encore de sous-workflow Temporal par tâche ni de résultat d’agent routé vers un handoff.
 
 ## Critères restants
 
-L’implémentation doit enregistrer un workflow déterministe et des activités idempotentes. Elle doit traiter l’acceptation, le rejet, la complétion, les erreurs et les annulations, sans marquer une tâche réussie sans résultat réel. L’isolation inter-équipes, la concurrence et la reprise doivent être couvertes par des tests PGlite et Temporal.
+- Raccorder des handlers réels des agents par `runAgent`, avec permissions et outils existants.
+- Déclencher les sous-workflows et passer les résultats par des contrats validés.
+- Traiter les erreurs, annulations, arbitrages et reprises sur le workflow complet.
+- Tester les transitions concurrentes et les redélivrances Outbox/Temporal.
 
-## Preuves
-
-La migration additive `0040_slimy_serpent_society.sql` et les transitions de handoff sont présentes. Un test Temporal vérifie maintenant l’exécution de `missionWorkflow`; la gate complète termine avec code 0. Les tests d’acceptation/rejet/complétion du handoff, reprise, annulation, arbitrage et exécution métier restent à ajouter.
+Le test PGlite vérifie les handoffs acceptés, rejetés et complétés, l’isolation d’équipe et les transitions interdites. `tests/mission-engine.server.ts` passe avec 7 tests. `npm run gates` termine avec le code 0 : 306 tests applicatifs PASS, 1 ignoré déclaré, 41 tests connecteur PASS, build et migrations PASS; G3, G5, G6, G7 et G8 sont exécutées.

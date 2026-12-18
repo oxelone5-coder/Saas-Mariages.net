@@ -2,27 +2,23 @@
 
 ## État réel
 
-Les tables de mission et de tâches existent dans les migrations additives `0039_low_skrulls.sql` et `0040_slimy_serpent_society.sql`. `lib/missions/service.ts` valide le graphe, crée la mission, les tâches et dépendances dans une transaction, et publie des événements Outbox. `lib/missions/handoffs.ts` persiste les transferts entre agents.
+Les migrations additives `0039_low_skrulls.sql` et `0040_slimy_serpent_society.sql` créent les missions, tâches, dépendances, tentatives et handoffs. `lib/missions/service.ts` valide les plans, persiste les missions et publie les événements Outbox.
 
-`missionWorkflow` est maintenant exporté par `temporal/workflows.ts`; `temporal/activities.ts` expose `runMissionActivity`, et le worker charge ces activités. L’activité `blockMissionWithoutTaskHandlers` vérifie l’équipe puis persiste `blocked` sur la mission et ses tâches pending/ready, car aucun handler métier de production n’est enregistré. Elle ne produit pas de résultat ni de tentative d’agent. L’orchestration démarre; l’exécution agentique reste indisponible.
+Le service sait maintenant acquérir une tâche `ready` par compare-and-set, créer une tentative idempotente, terminer une tentative, programmer un nouvel essai borné et débloquer les tâches dont les dépendances ont réussi. Ces écritures et leurs événements Outbox sont transactionnels. Les fonctions de service ne sont pas encore appelées par l’activité Temporal.
 
-## Modèle persistant
+`missionWorkflow` appelle `runMissionActivity`. Cette activité bloque explicitement les tâches quand aucun handler métier n’est enregistré. L’exécution des agents via `runAgent` n’est donc pas disponible depuis les missions.
 
-- `agent_missions` : objectif, priorité, statut, clé d’idempotence team-scoped, entrée/résultat et fenêtres de reprise.
-- `agent_mission_tasks` : agent cible, état, tentative, disponibilité, sortie, erreur et lien optionnel vers `work_tasks`.
-- `agent_mission_task_dependencies` : arêtes du DAG.
-- `agent_mission_attempts` : table disponible pour les tentatives persistées.
-- `agent_handoffs` : délégations persistées avec statuts contrôlés.
+## Contrats et preuves
 
-## Lacunes à traiter avant de déclarer L12-3/L12-4 opérationnels
+Les schémas de statuts de `lib/control/contracts.ts` dérivent maintenant des constantes de `lib/db/schema.ts`. Les valeurs obsolètes `waiting` et `queued` sont rejetées; les états `paused`, `blocked`, `pending` et `ready` sont acceptés.
 
-- Le workflow Temporal déterministe est exporté et le test Temporal le démarre directement; le chemin Outbox appelle ce workflow par identifiant stable.
-- Implémenter des activités PostgreSQL idempotentes pour réserver les tâches, enregistrer les tentatives et appliquer les transitions.
-- Relier les activités à des handlers réels des huit agents. Une tâche sans handler doit rester explicitement bloquée; elle ne doit jamais être marquée réussie artificiellement.
-- Aligner les statuts entre `lib/control/contracts.ts` et `lib/db/schema.ts`.
-- Encadrer les transitions de mission, les erreurs, l’annulation, les reprises et la readiness par des transactions testées sous concurrence.
-- Ajouter des tests PGlite d’isolation et d’idempotence, ainsi que des tests Temporal de démarrage, reprise et annulation.
+`tests/mission-engine.server.ts` vérifie les DAG, les migrations additives, le blocage sans handler, les frontières d’équipe, une course de claims simultanés, l’idempotence, les tentatives, les reprises différées, les dépendances, les transitions de handoff et l’état final. Les 7 tests ciblés PGlite passent.
 
-## Preuves disponibles
+## Lacunes restantes
 
-`tests/mission-engine.server.ts` contient 3 tests PGlite, dont le blocage fail-closed, l’isolation team-scoped et la répétition idempotente. Le nouveau test Temporal vérifie l’export, l’appel de l’activité et la propagation du résultat. La gate complète `npm run gates` sur la branche a terminé avec le code 0; 7 tests Temporal passent. Ces tests ne prouvent pas l’exécution des agents, les reprises ou les annulations.
+- Brancher un handler métier réellement disponible via le runtime partagé et `runAgent`, sans créer un second moteur d’exécution.
+- Appeler les opérations de réservation et de résultat depuis les activités Temporal, avec identifiants d’idempotence stables.
+- Ajouter les tests de crash/reprise Temporal et d’annulation, puis couvrir les courses sur le chemin complet.
+- Définir le traitement des tâches déjà en cours lors d’une annulation et l’arbitrage de plusieurs résultats concurrents.
+
+`npm run typecheck` passe. `npm run gates` termine avec le code 0 : 306 tests applicatifs PASS, 1 ignoré déclaré, 41 tests connecteur PASS, build et migrations PASS; G3, G5, G6, G7 et G8 sont exécutées. L’absence de handler métier signifie que les missions ne sont pas opérationnelles.
