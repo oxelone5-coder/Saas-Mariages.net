@@ -14,8 +14,12 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
 2. `docs/ROADMAP.md` — où on en est, ce qui vient.
 3. `DEVELOPPEMENT.md` — où modifier quoi, comment lancer.
 4. `docs/VISION-PRODUIT.md` — vision, cartographie des modules et décisions du fondateur.
+5. `docs/agent/CLAUDE-PROMPT-MAITRE.md` — mission L0–L11, preuves attendues et protocole de recette.
+6. `docs/agent/STATE.md` puis `docs/agent/JOURNAL.md` — état réel et prochain lot.
 
-
+Le prompt maître complet est la source de portée fonctionnelle :
+`_inputs/PROMPT_MAITRE_AUMATLY_MAIN_AUTONOME_L0_L11(4).txt` ou
+`PROMPT_MAITRE_AUMATLY_MAIN_AUTONOME_L0_L11(4).txt` selon l’environnement.
 
 ## Stack (ne pas changer sans accord du fondateur)
 
@@ -28,7 +32,15 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
 - LangGraph (MIT) pour la partie IA du tri des e-mails, toujours appelé via `runAgent`
 - Playwright pour le robot Mariages.net et les tests de bout en bout
 
+## Mission L0–L11 et niveau d’exigence
 
+La mission est complète de L0 à L11. Ne t’arrête pas après un pilote, un rapport, une page visuelle, un test isolé ou la fin d’une session. Préserve les fonctionnalités métier existantes et livre des capacités réellement utilisables dans les données et workflows Aumatly.
+
+Un test vert est un garde-fou, jamais la preuve suffisante de conformité. Toute fonctionnalité doit aussi être examinée par sa profondeur métier, son raccordement aux données réelles, ses permissions, ses erreurs, ses reprises, sa traçabilité et son comportement d’interface. Les références externes doivent être qualifiées comme intégrées, adaptées, inspirées ou non intégrées ; ne jamais appeler « intégré » ce qui n’est qu’une synthèse ou une ressemblance visuelle. Ne copie pas de code GPL/AGPL sans analyse de licence et réimplémentation autorisée.
+
+Les agents applicatifs et Paperclip doivent avoir une correspondance explicite ou une séparation documentée : identité, rôle, autonomie, permissions, moteur, budget, version, étapes, erreurs partielles, reprise, preuve d’exécution et états déclaratif/synchronisé/exécuté. La mémoire doit conserver provenance, confiance, versions, temporalité, relations, conflits, corrections et consolidation. L8 doit être un CRM branché sur des données réelles, avec navigation de dossiers, relations, historique, mémoire, analytique et automatisations visuelles ; une liste, un textarea JSON ou un simple mock ne suffisent pas.
+
+Temporal orchestre les processus durables, PostgreSQL les données métier, la mémoire les connaissances, Next.js l’accès applicatif et le connecteur la distribution. Toute action externe est idempotente et traçable. Toute sortie IA passe par `runAgent`, une validation structurée et les garde-fous. Aucune IA ne décide seule d’un prix, d’une disponibilité, d’un contrat, d’un paiement ou d’un engagement commercial.
 
 ## Interdit
 
@@ -46,8 +58,6 @@ Google n'est jamais contournée) ; envoyer, archiver ou supprimer un de ses e-ma
 - Un agent qui modifie ses propres consignes en production.
 - Retirer une fondation, quel que soit le profil : idempotence, filtre `team_id`, trace des exécutions,
 arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par profil, jamais dans le code.
-
-
 
 ## Règles de construction
 
@@ -71,23 +81,24 @@ arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par pr
    `#5e2450`, échelle `marque` de `src/tailwind.css`), jamais le bleu d'Open WebUI ; surfaces et états dans
    `src/lib/components/aumatly/surfaces.ts`.
 
-
-
 ## Protocole
 
 - Avant de coder : plan en 5 lignes maximum.
 - Une tranche = migration + service + interface ou point d'entrée + tests.
-- Tests écrits avant d'annoncer « terminé ». Si tu as improvisé quelque part, signale-le.
-- Commit atomique par tranche, message en français à l'impératif.
-
-
+- Lire les fichiers réels avant toute écriture ; ne jamais inventer une API ou un résultat.
+- Après chaque lot : `git diff --check`, relecture du diff, test ciblé, typecheck et gates concernées.
+- Faire une revue adverse : fuite inter-tenant, doublon d’effet externe, événement perdu, secret exposé, migration destructive, test trop faible, licence ignorée et fonctionnalité simulée.
+- Mettre à jour `docs/agent/STATE.md` et `docs/agent/JOURNAL.md` avant chaque commit.
+- Commit atomique par tranche, message en français à l'impératif, puis push vers la branche réellement utilisée et intégration validée dans `main`.
+- Ne jamais masquer un échec de test, de typecheck, de build, de gate ou de push. Consigner la sortie exacte et la cause.
 
 ## Définition de « terminé »
 
-1. Migration versionnée
+1. Migration versionnée si nécessaire
 2. Service avec validation zod
 3. Tests : cas nominal, cas d'erreur, isolation entre prestataires
 4. Exécution IA tracée (`agent_runs` / `agent_steps`) si appel IA
 5. `npm test` et `npm run typecheck` au vert ; `npm run e2e` si une page change
 6. Ligne ajoutée dans `docs/ROADMAP.md`
-
+7. Revue fonctionnelle confirmant que la capacité est réellement utilisable, pas seulement documentée ou testée
+8. L11 terminé, recette complète, documentation finale et code intégré dans `main`
