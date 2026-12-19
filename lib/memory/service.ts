@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, desc, eq, ilike, isNull, ne, or } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import {
   memoryConflicts,
@@ -8,6 +8,7 @@ import {
   memoryEntries,
   memoryEntryVersions,
   memoryRetrievalEvents,
+  memoryRelations,
   memorySources,
   type MemoryCategory,
   type MemoryEntry,
@@ -63,6 +64,18 @@ export type MemoryWriteInput = {
   changedByUserId?: number | null;
 };
 
+export type MemoryRelationInput = {
+  teamId: number;
+  fromKind: 'memory' | 'lead' | 'quote' | 'task' | 'drive_file' | 'date' | 'report' | 'email';
+  fromRef: string;
+  toKind: 'memory' | 'lead' | 'quote' | 'task' | 'drive_file' | 'date' | 'report' | 'email';
+  toRef: string;
+  relationType: 'about' | 'derived_from' | 'supports' | 'contradicts' | 'supersedes' | 'duplicate_of' | 'merged_into' | 'relates_to' | 'owns' | 'for_date' | 'mentions';
+  weight?: number;
+  note?: string | null;
+  createdBy?: 'system' | 'user' | 'agent';
+};
+
 function bounded(value: number | undefined, fallback: number): number {
   return Math.max(0, Math.min(100, Math.trunc(value ?? fallback)));
 }
@@ -112,6 +125,30 @@ async function writeVersion(database: Db, entry: MemoryEntry, input: MemoryWrite
     validFrom: entry.validFrom,
     validTo: entry.validTo,
   });
+}
+
+/** Ajoute une arête idempotente sans jamais sortir de l'espace courant. */
+export async function upsertMemoryRelation(input: MemoryRelationInput, database: Db) {
+  if (!input.fromRef.trim() || !input.toRef.trim() || input.fromRef === input.toRef) throw new Error('Relation mémoire invalide.');
+  const [relation] = await database.insert(memoryRelations).values({
+    teamId: input.teamId, fromKind: input.fromKind, fromRef: input.fromRef.slice(0, 120),
+    toKind: input.toKind, toRef: input.toRef.slice(0, 120), relationType: input.relationType,
+    weight: bounded(input.weight, 50), note: input.note?.slice(0, 300) ?? null, createdBy: input.createdBy ?? 'system',
+  }).onConflictDoUpdate({
+    target: [memoryRelations.teamId, memoryRelations.fromRef, memoryRelations.toRef, memoryRelations.relationType],
+    set: { weight: bounded(input.weight, 50), note: input.note?.slice(0, 300) ?? null },
+  }).returning();
+  if (!relation) throw new Error('Relation mémoire non créée.');
+  return relation;
+}
+
+/** Liste les relations d'un nœud, toujours bornées et team-scoped. */
+export async function listMemoryRelations(input: { teamId: number; ref?: string; limit?: number }, database: Db) {
+  const filters = [eq(memoryRelations.teamId, input.teamId)];
+  if (input.ref?.trim()) filters.push(or(eq(memoryRelations.fromRef, input.ref.trim()), eq(memoryRelations.toRef, input.ref.trim())) as any);
+  return database.select().from(memoryRelations).where(and(...filters as any))
+    .orderBy(desc(memoryRelations.weight), desc(memoryRelations.createdAt))
+    .limit(Math.max(1, Math.min(input.limit ?? 200, 500)));
 }
 
 /** Écrit une source et une connaissance avec sa première version dans une seule transaction. */
@@ -182,6 +219,7 @@ export async function searchMemory(input: {
   query?: string;
   kind?: MemoryKind;
   leadId?: number;
+  validAt?: Date;
   limit?: number;
 }, database: Db): Promise<MemoryEntry[]> {
   const filters = [
@@ -191,11 +229,15 @@ export async function searchMemory(input: {
   ];
   if (input.kind) filters.push(eq(memoryEntries.kind, input.kind));
   if (input.leadId !== undefined) filters.push(and(eq(memoryEntries.subjectType, 'lead'), eq(memoryEntries.subjectId, input.leadId)) as any);
+  if (input.validAt) filters.push(and(or(isNull(memoryEntries.validFrom), sql`${memoryEntries.validFrom} <= ${input.validAt}`), or(isNull(memoryEntries.validTo), sql`${memoryEntries.validTo} >= ${input.validAt}`)) as any);
   if (input.query?.trim()) {
     const term = `%${input.query.trim().replace(/[%_]/g, '')}%`;
-    filters.push(or(ilike(memoryEntries.title, term), ilike(memoryEntries.content, term), ilike(memoryEntries.conceptKey, term)) as any);
+    filters.push(or(sql`${memoryEntries.searchDoc} @@ plainto_tsquery('french', ${input.query.trim()})`, ilike(memoryEntries.title, term), ilike(memoryEntries.content, term), ilike(memoryEntries.conceptKey, term)) as any);
   }
-  return database.select().from(memoryEntries).where(and(...filters as any)).orderBy(desc(memoryEntries.importance), desc(memoryEntries.confidence), desc(memoryEntries.updatedAt)).limit(Math.max(1, Math.min(input.limit ?? 20, 100)));
+  const order = input.query?.trim()
+    ? [desc(sql`ts_rank_cd(${memoryEntries.searchDoc}, plainto_tsquery('french', ${input.query.trim()}))`), desc(memoryEntries.importance), desc(memoryEntries.confidence)]
+    : [desc(memoryEntries.importance), desc(memoryEntries.confidence), desc(memoryEntries.updatedAt)];
+  return database.select().from(memoryEntries).where(and(...filters as any)).orderBy(...order as any).limit(Math.max(1, Math.min(input.limit ?? 20, 100)));
 }
 
 /** Construit un contexte explicable et journalise uniquement des identifiants et métadonnées. */
@@ -273,6 +315,29 @@ export async function detectMemoryConflicts(teamId: number, conceptKey: string, 
     if (conflict) conflicts.push(conflict);
   }
   return conflicts;
+}
+
+/** Résout ou écarte un conflit sans modifier silencieusement les connaissances. */
+export async function resolveMemoryConflict(input: {
+  teamId: number;
+  conflictId: number;
+  decision: 'resolved' | 'dismissed';
+  preferredEntryId?: number | null;
+  resolution: string;
+  userId: number;
+}, database: Db) {
+  if (!input.resolution.trim()) throw new Error('Expliquez la décision prise.');
+  return database.transaction(async (tx) => {
+    const [conflict] = await tx.select().from(memoryConflicts).where(and(eq(memoryConflicts.id, input.conflictId), eq(memoryConflicts.teamId, input.teamId))).limit(1);
+    if (!conflict) return null;
+    const preferred = input.preferredEntryId ?? conflict.preferredEntryId;
+    if (preferred !== null && preferred !== conflict.entryAId && preferred !== conflict.entryBId) throw new Error('La connaissance choisie ne fait pas partie du conflit.');
+    const [updated] = await tx.update(memoryConflicts).set({
+      status: input.decision, preferredEntryId: preferred, resolution: input.resolution.slice(0, 2000),
+      resolvedByUserId: input.userId, resolvedAt: new Date(),
+    }).where(and(eq(memoryConflicts.id, input.conflictId), eq(memoryConflicts.teamId, input.teamId))).returning();
+    return updated ?? null;
+  });
 }
 
 /**
